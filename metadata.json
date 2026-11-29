@@ -1,0 +1,6 @@
+{
+  "name": "나만의 코디북 만들기 수행평가",
+  "description": "중학교 1학년 기술·가정 의생활 수행평가를 위한 태블릿 최적화 디지털 코디북 제작, AI 사전 피드백, 동료평가 및 교사 채점 플랫폼",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
