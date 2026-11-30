@@ -143,6 +143,7 @@ export interface GasSettings {
   webAppUrl: string;
   classroomCourseId: string;
   classroomCourseWorkId: string;
+  explicitDemoMode?: boolean;
   lastTestedAt?: string;
   lastTestStatus?: 'ok' | 'error';
 }

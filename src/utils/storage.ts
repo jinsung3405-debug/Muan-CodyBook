@@ -7,6 +7,7 @@ import {
   TpoPlan,
 } from "../types";
 import { createDemoLookbookImageSync } from "./demoLookbookGenerator";
+import defaultGasConfig from "../data/gasConfig.json";
 
 const KEYS = {
   SUBMISSIONS: "kodibook_submissions_v3",
@@ -410,19 +411,28 @@ export function savePeerReviews(reviews: PeerReview[]): void {
   localStorage.setItem(KEYS.PEER_REVIEWS, JSON.stringify(reviews));
 }
 
+export function getDefaultGasSettings(): GasSettings {
+  return {
+    webAppUrl: defaultGasConfig.webAppUrl || "",
+    classroomCourseId: defaultGasConfig.classroomCourseId || "",
+    classroomCourseWorkId: defaultGasConfig.classroomCourseWorkId || "",
+  };
+}
+
 export function loadGasSettings(): GasSettings {
+  const fallback = getDefaultGasSettings();
   try {
     const raw = localStorage.getItem(KEYS.GAS_SETTINGS);
     if (!raw) {
-      return {
-        webAppUrl: "",
-        classroomCourseId: "",
-        classroomCourseWorkId: "",
-      };
+      return fallback;
     }
-    return JSON.parse(raw) as GasSettings;
+    const parsed = JSON.parse(raw) as GasSettings;
+    if (!parsed.webAppUrl && !parsed.explicitDemoMode && fallback.webAppUrl) {
+      return fallback;
+    }
+    return parsed;
   } catch {
-    return { webAppUrl: "", classroomCourseId: "", classroomCourseWorkId: "" };
+    return fallback;
   }
 }
 

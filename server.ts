@@ -72,6 +72,75 @@ function parseBase64Image(dataUrl: string): { mimeType: string; data: string } |
   };
 }
 
+const GAS_CONFIG_PATH = path.resolve(__dirname, "src/data/gasConfig.json");
+
+interface ServerGasSettings {
+  webAppUrl: string;
+  classroomCourseId: string;
+  classroomCourseWorkId: string;
+}
+
+function readServerGasSettings(): ServerGasSettings {
+  try {
+    if (fs.existsSync(GAS_CONFIG_PATH)) {
+      const parsed = JSON.parse(fs.readFileSync(GAS_CONFIG_PATH, "utf-8"));
+      return {
+        webAppUrl: typeof parsed.webAppUrl === "string" ? parsed.webAppUrl : "",
+        classroomCourseId:
+          typeof parsed.classroomCourseId === "string" ? parsed.classroomCourseId : "",
+        classroomCourseWorkId:
+          typeof parsed.classroomCourseWorkId === "string" ? parsed.classroomCourseWorkId : "",
+      };
+    }
+  } catch {
+    // ignore read error
+  }
+  return { webAppUrl: "", classroomCourseId: "", classroomCourseWorkId: "" };
+}
+
+let cachedGasSettings: ServerGasSettings = readServerGasSettings();
+
+app.get("/api/gas-settings", (_req, res) => {
+  res.json(cachedGasSettings);
+});
+
+app.post("/api/gas-settings", (req, res) => {
+  try {
+    const webAppUrl = typeof req.body?.webAppUrl === "string" ? req.body.webAppUrl.trim() : "";
+    const classroomCourseId =
+      typeof req.body?.classroomCourseId === "string" ? req.body.classroomCourseId.trim() : "";
+    const classroomCourseWorkId =
+      typeof req.body?.classroomCourseWorkId === "string"
+        ? req.body.classroomCourseWorkId.trim()
+        : "";
+
+    if (webAppUrl) {
+      let valid = false;
+      try {
+        const u = new URL(webAppUrl);
+        valid =
+          u.protocol === "https:" &&
+          (u.hostname === "script.google.com" || u.hostname.endsWith(".googleusercontent.com"));
+      } catch {
+        valid = false;
+      }
+      if (!valid) {
+        return res.status(400).json({ error: "올바른 Google Apps Script 웹앱 URL이 아닙니다." });
+      }
+    }
+
+    cachedGasSettings = { webAppUrl, classroomCourseId, classroomCourseWorkId };
+    try {
+      fs.writeFileSync(GAS_CONFIG_PATH, JSON.stringify(cachedGasSettings, null, 2) + "\n", "utf-8");
+    } catch {
+      // read-only container fallback uses in-memory cachedGasSettings
+    }
+    return res.json({ ok: true, settings: cachedGasSettings });
+  } catch (err) {
+    return res.status(500).json({ error: err instanceof Error ? err.message : "설정 저장 오류" });
+  }
+});
+
 app.post("/api/ai-feedback", async (req, res) => {
   try {
     const ai = getAiClient();

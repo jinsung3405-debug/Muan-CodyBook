@@ -117,6 +117,33 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    fetch("/api/gas-settings")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((serverCfg) => {
+        if (!active || !serverCfg || typeof serverCfg.webAppUrl !== "string") return;
+        setGasSettings((prev) => {
+          if (prev.explicitDemoMode) return prev;
+          if (!serverCfg.webAppUrl && prev.webAppUrl) return prev;
+          const merged: GasSettings = {
+            ...prev,
+            webAppUrl: serverCfg.webAppUrl || prev.webAppUrl,
+            classroomCourseId: serverCfg.classroomCourseId || prev.classroomCourseId,
+            classroomCourseWorkId: serverCfg.classroomCourseWorkId || prev.classroomCourseWorkId,
+          };
+          saveGasSettings(merged);
+          return merged;
+        });
+      })
+      .catch(() => {
+        // offline/local fallback
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     saveSubmissions(submissions);
   }, [submissions]);
 
@@ -322,9 +349,20 @@ export default function App() {
   const handleSaveGasSettings = (next: GasSettings) => {
     setGasSettings(next);
     saveGasSettings(next);
+    fetch("/api/gas-settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        webAppUrl: next.webAppUrl,
+        classroomCourseId: next.classroomCourseId,
+        classroomCourseWorkId: next.classroomCourseWorkId,
+      }),
+    }).catch(() => {
+      // ignore server sync failure
+    });
     showToast(
       next.webAppUrl
-        ? "Google Apps Script 연동 설정이 저장되었습니다."
+        ? "Google Apps Script 연동 설정이 저장되었습니다. (배포·학생 기기에도 공유)"
         : "로컬 스토리지 데모 모드로 전환되었습니다."
     );
   };

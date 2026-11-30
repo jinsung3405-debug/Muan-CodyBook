@@ -41,6 +41,7 @@ export default function IntegrationSettingsModal({
       webAppUrl: webAppUrl.trim(),
       classroomCourseId: courseId.trim(),
       classroomCourseWorkId: courseWorkId.trim(),
+      explicitDemoMode: !webAppUrl.trim(),
       lastTestedAt: testResult ? new Date().toISOString() : settings.lastTestedAt,
       lastTestStatus: testResult ? (testResult.ok ? "ok" : "error") : settings.lastTestStatus,
     });
@@ -56,6 +57,7 @@ export default function IntegrationSettingsModal({
       webAppUrl: "",
       classroomCourseId: "",
       classroomCourseWorkId: "",
+      explicitDemoMode: true,
     });
   };
 
