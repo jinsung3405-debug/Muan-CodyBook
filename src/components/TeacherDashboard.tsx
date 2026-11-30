@@ -7,7 +7,7 @@ import {
   Submission,
   TeacherGrade,
 } from "../types";
-import { getClassRoster } from "../data/curriculumData";
+import { FORMATIVE_QUIZ_BANKS, getClassRoster } from "../data/curriculumData";
 import { exportSubmissionsToCsv } from "../utils/storage";
 import { isValidGasUrl, TeacherGradeDeliveryOptions } from "../utils/gasClient";
 import {
@@ -21,6 +21,7 @@ import {
   GraduationCap,
   Loader2,
   Mail,
+  RefreshCw,
   Settings,
   Sparkles,
   UserX,
@@ -31,6 +32,8 @@ interface TeacherDashboardProps {
   submissions: Submission[];
   peerReviews: PeerReview[];
   gasSettings: GasSettings;
+  isSyncing?: boolean;
+  onRefreshSync: () => Promise<void>;
   onSaveAiEvaluation: (submissionId: string, evaluation: AiEvaluation) => void;
   onConfirmGrade: (
     submissionId: string,
@@ -46,6 +49,8 @@ export default function TeacherDashboard({
   submissions,
   peerReviews,
   gasSettings,
+  isSyncing,
+  onRefreshSync,
   onSaveAiEvaluation,
   onConfirmGrade,
   onOpenSettings,
@@ -97,18 +102,20 @@ export default function TeacherDashboard({
   const inspectingSub = submissions.find((s) => s.id === inspectingId) ?? null;
 
   const getDesignNoteStats = (sub: Submission) => {
-    const specs: Array<{ key: "line" | "color" | "pattern" | "texture"; label: string }> = [
+    const specs: Array<{ key: "line" | "color" | "pattern" | "texture" | "neckline"; label: string }> = [
       { key: "line", label: "선" },
       { key: "color", label: "색" },
       { key: "pattern", label: "무늬" },
       { key: "texture", label: "재질" },
+      { key: "neckline", label: "네크라인" },
     ];
     const notes = sub.tpoPlan.designElements?.notes || {};
     const missingLabels = specs
       .filter((s) => !(notes[s.key] || "").trim())
       .map((s) => s.label);
     return {
-      filledCount: 4 - missingLabels.length,
+      filledCount: specs.length - missingLabels.length,
+      totalCount: specs.length,
       missingLabels,
     };
   };
@@ -292,6 +299,16 @@ export default function TeacherDashboard({
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            disabled={isSyncing}
+            onClick={() => onRefreshSync()}
+            className="min-h-[42px] px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`} aria-hidden="true" />
+            <span>{isSyncing ? "동기화 중..." : "시트·패드 새로고침"}</span>
+          </button>
 
           <button
             type="button"
@@ -484,12 +501,12 @@ export default function TeacherDashboard({
                         {sub.tpoPlan.selectedTags[0] || sub.tpoPlan.place || "미입력"}
                       </td>
                       <td className="py-3 px-4 font-mono-tabular text-xs whitespace-nowrap">
-                        <div className={noteStats.filledCount === 4 ? "text-emerald-700 font-semibold" : "text-amber-700 font-semibold"}>
-                          특징 {noteStats.filledCount}/4{noteStats.filledCount < 4 ? " (감점)" : ""}
+                        <div className={noteStats.filledCount === noteStats.totalCount ? "text-emerald-700 font-semibold" : "text-amber-700 font-semibold"}>
+                          특징 {noteStats.filledCount}/{noteStats.totalCount}{noteStats.filledCount < noteStats.totalCount ? " (감점)" : ""}
                         </div>
                         <div className="text-[11px] text-slate-500">
                           {quiz
-                            ? `퀴즈 1차 ${quiz.firstAttemptScore}/5${quiz.firstAttemptScore < 5 ? " (오답)" : ""}`
+                            ? `퀴즈 1차 ${quiz.firstAttemptScore}/${FORMATIVE_QUIZ_BANKS.length}${quiz.firstAttemptScore < FORMATIVE_QUIZ_BANKS.length ? " (오답)" : ""}`
                             : "퀴즈 기록 없음"}
                         </div>
                       </td>
@@ -640,6 +657,10 @@ export default function TeacherDashboard({
                     <div><span className="font-semibold">장소:</span> {inspectingSub.tpoPlan.place || "-"}</div>
                     <div><span className="font-semibold">목적:</span> {inspectingSub.tpoPlan.purpose || "-"}</div>
                     <div>
+                      <span className="font-semibold">얼굴형:</span>{" "}
+                      {inspectingSub.tpoPlan.faceShape || "미선택"}
+                    </div>
+                    <div>
                       <span className="font-semibold">체형:</span>{" "}
                       {[...inspectingSub.tpoPlan.bodyTraits, inspectingSub.tpoPlan.customBodyNote]
                         .filter(Boolean)
@@ -652,14 +673,16 @@ export default function TeacherDashboard({
                         ...inspectingSub.tpoPlan.designElements.color,
                         ...inspectingSub.tpoPlan.designElements.pattern,
                         ...inspectingSub.tpoPlan.designElements.texture,
+                        ...(inspectingSub.tpoPlan.designElements.neckline || []),
                       ].join(", ") || "-"}
                     </div>
                     <div className="pt-1.5 border-t border-slate-200 space-y-0.5 text-[11px]">
-                      <div className="font-semibold text-slate-800">4요소 특징 서술 메모</div>
+                      <div className="font-semibold text-slate-800">5요소 특징 서술 메모</div>
                       <div>· 선: {inspectingSub.tpoPlan.designElements.notes?.line || "미작성"}</div>
                       <div>· 색: {inspectingSub.tpoPlan.designElements.notes?.color || "미작성"}</div>
                       <div>· 무늬: {inspectingSub.tpoPlan.designElements.notes?.pattern || "미작성"}</div>
                       <div>· 재질: {inspectingSub.tpoPlan.designElements.notes?.texture || "미작성"}</div>
+                      <div>· 네크라인: {inspectingSub.tpoPlan.designElements.notes?.neckline || "미작성"}</div>
                     </div>
                   </div>
                 </div>
@@ -668,8 +691,9 @@ export default function TeacherDashboard({
                 {(() => {
                   const noteStats = getDesignNoteStats(inspectingSub);
                   const quiz = inspectingSub.formativeQuiz;
+                  const quizTotal = FORMATIVE_QUIZ_BANKS.length;
                   const hasDeductionFlag =
-                    noteStats.missingLabels.length > 0 || (quiz && quiz.firstAttemptScore < 5);
+                    noteStats.missingLabels.length > 0 || (quiz && quiz.firstAttemptScore < quizTotal);
                   return (
                     <div
                       className={`rounded-xl border p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs ${
@@ -680,12 +704,12 @@ export default function TeacherDashboard({
                     >
                       <div>
                         <div className="font-bold text-slate-900">
-                          디자인 4요소 특징 ({noteStats.filledCount}/4)
+                          디자인 5요소 특징 ({noteStats.filledCount}/{noteStats.totalCount})
                         </div>
                         <div className={noteStats.missingLabels.length > 0 ? "text-amber-800 font-semibold mt-0.5" : "text-emerald-700 mt-0.5"}>
                           {noteStats.missingLabels.length > 0
                             ? `미작성: ${noteStats.missingLabels.join(", ")} (감점 대상)`
-                            : "선·색·무늬·재질 특징 모두 작성"}
+                            : "선·색·무늬·재질·네크라인 특징 모두 작성"}
                         </div>
                       </div>
                       <div>
@@ -693,8 +717,8 @@ export default function TeacherDashboard({
                           마무리 형성평가 1차 기록
                         </div>
                         {quiz ? (
-                          <div className={quiz.firstAttemptScore < 5 ? "text-amber-800 font-semibold mt-0.5" : "text-emerald-700 mt-0.5"}>
-                            1차 {quiz.firstAttemptScore}/5점
+                          <div className={quiz.firstAttemptScore < quizTotal ? "text-amber-800 font-semibold mt-0.5" : "text-emerald-700 mt-0.5"}>
+                            1차 {quiz.firstAttemptScore}/{quizTotal}점
                             {quiz.firstAttemptWrongTopics.length > 0
                               ? ` · 오답: ${quiz.firstAttemptWrongTopics.join(", ")} (감점 참고)`
                               : " · 전 문항 통과"}
@@ -707,10 +731,10 @@ export default function TeacherDashboard({
                   );
                 })()}
 
-                {/* Q1, Q2, Q3 Student Answers */}
+                {/* Q1, Neckline, Q2, Q3 Student Answers */}
                 <div className="space-y-3">
                   <h3 className="text-sm font-bold text-slate-900">
-                    Step 3 개념 이해도(Q1·Q2) 및 선정 이유 서술(Q3)
+                    Step 3 개념 이해도(Q1·네크라인·역질문) 및 통합 서술
                   </h3>
                   {inspectingSub.essayParts ? (
                     <div className="space-y-2.5 text-xs sm:text-sm">
@@ -724,7 +748,15 @@ export default function TeacherDashboard({
                       </div>
                       <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
                         <div className="text-xs font-bold text-amber-900 mb-1">
-                          Q2. [역질문 추론] 반대 요소 선택 시 예상 문제점
+                          Q2. [얼굴형과 네크라인] 내 얼굴형에 맞는·피해야 할 네크라인 이유
+                        </div>
+                        <p className="text-slate-800 leading-relaxed whitespace-pre-line">
+                          {inspectingSub.essayParts.qNecklineFaceMatch || "(미작성)"}
+                        </p>
+                      </div>
+                      <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+                        <div className="text-xs font-bold text-amber-900 mb-1">
+                          Q3. [역질문 추론] 반대 요소 선택 시 예상 문제점
                         </div>
                         <p className="text-slate-800 leading-relaxed whitespace-pre-line">
                           {inspectingSub.essayParts.q2Counterfactual || "(미작성)"}
@@ -732,7 +764,7 @@ export default function TeacherDashboard({
                       </div>
                       <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
                         <div className="text-xs font-bold text-slate-700 mb-1">
-                          Q3. 코디 선정 이유 최종 통합 서술
+                          Q4. 코디 선정 이유 최종 통합 서술
                         </div>
                         <p className="text-slate-800 leading-relaxed whitespace-pre-line">
                           {inspectingSub.essayParts.q3IntegratedEssay || "(미작성)"}

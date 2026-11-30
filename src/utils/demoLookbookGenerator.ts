@@ -4,19 +4,58 @@ import { GarmentPattern, StudioGarmentItem } from "../types";
 export const STUDIO_CANVAS_WIDTH = 420;
 export const STUDIO_CANVAS_HEIGHT = 560;
 
-export const MANNEQUIN_SVG_MARKUP = `
-  <ellipse cx="210" cy="518" rx="68" ry="10" fill="#E2E8F0" opacity="0.75" />
-  <g fill="#F4E7DA" stroke="#CEB9A6" stroke-width="1.8" stroke-linejoin="round">
-    <ellipse cx="210" cy="64" rx="21" ry="26" />
-    <path d="M189,61 C189,37 231,37 231,61 C224,49 196,49 189,61 Z" fill="#CBD5E1" stroke="#94A3B8" stroke-width="1.4" />
-    <path d="M200,88 L200,114 L158,128 L139,192 L127,256 L137,258 L149,196 L166,156 L175,244 L167,278 L172,384 L178,492 L195,492 L198,392 L206,294 L214,294 L222,392 L225,492 L242,492 L248,384 L253,278 L245,244 L254,156 L271,196 L283,258 L293,256 L281,192 L262,128 L220,114 L220,88 Z" />
-    <ellipse cx="129" cy="265" rx="7" ry="10" />
-    <ellipse cx="291" cy="265" rx="7" ry="10" />
-    <ellipse cx="186" cy="502" rx="14" ry="8" />
-    <ellipse cx="234" cy="502" rx="14" ry="8" />
-  </g>
-  <path d="M192,120 Q210,129 228,120" fill="none" stroke="#CEB9A6" stroke-width="1.4" opacity="0.6" />
-`;
+export function getMannequinHeadMarkup(faceShape?: string): string {
+  switch (faceShape) {
+    case "둥근형":
+      return `
+        <ellipse cx="210" cy="64" rx="24" ry="24" />
+        <path d="M186,60 C186,37 234,37 234,60 C226,48 194,48 186,60 Z" fill="#CBD5E1" stroke="#94A3B8" stroke-width="1.4" />
+      `;
+    case "역삼각형":
+      return `
+        <path d="M210,38 C227,38 234,47 233,58 C231,70 220,86 210,91 C200,86 189,70 187,58 C186,47 193,38 210,38 Z" />
+        <path d="M187,57 C187,36 233,36 233,57 C225,47 195,47 187,57 Z" fill="#CBD5E1" stroke="#94A3B8" stroke-width="1.4" />
+      `;
+    case "사각형(각진형)":
+      return `
+        <path d="M210,39 C225,39 232,47 232,59 L230,79 L222,89 L198,89 L190,79 L188,59 C188,47 195,39 210,39 Z" />
+        <path d="M188,58 C188,37 232,37 232,58 C224,47 196,47 188,58 Z" fill="#CBD5E1" stroke="#94A3B8" stroke-width="1.4" />
+      `;
+    case "긴형":
+      return `
+        <ellipse cx="210" cy="63" rx="18" ry="29" />
+        <path d="M192,58 C192,33 228,33 228,58 C221,46 199,46 192,58 Z" fill="#CBD5E1" stroke="#94A3B8" stroke-width="1.4" />
+      `;
+    case "다이아몬드형":
+      return `
+        <path d="M210,37 C219,37 227,48 234,62 C228,76 219,89 210,91 C201,89 192,76 186,62 C193,48 201,37 210,37 Z" />
+        <path d="M189,56 C191,35 229,35 231,56 C224,46 196,46 189,56 Z" fill="#CBD5E1" stroke="#94A3B8" stroke-width="1.4" />
+      `;
+    case "달걀형":
+    default:
+      return `
+        <ellipse cx="210" cy="64" rx="21" ry="26" />
+        <path d="M189,61 C189,37 231,37 231,61 C224,49 196,49 189,61 Z" fill="#CBD5E1" stroke="#94A3B8" stroke-width="1.4" />
+      `;
+  }
+}
+
+export function getMannequinSvgMarkup(faceShape?: string): string {
+  return `
+    <ellipse cx="210" cy="518" rx="68" ry="10" fill="#E2E8F0" opacity="0.75" />
+    <g fill="#F4E7DA" stroke="#CEB9A6" stroke-width="1.8" stroke-linejoin="round">
+      ${getMannequinHeadMarkup(faceShape)}
+      <path d="M200,88 L200,114 L158,128 L139,192 L127,256 L137,258 L149,196 L166,156 L175,244 L167,278 L172,384 L178,492 L195,492 L198,392 L206,294 L214,294 L222,392 L225,492 L242,492 L248,384 L253,278 L245,244 L254,156 L271,196 L283,258 L293,256 L281,192 L262,128 L220,114 L220,88 Z" />
+      <ellipse cx="129" cy="265" rx="7" ry="10" />
+      <ellipse cx="291" cy="265" rx="7" ry="10" />
+      <ellipse cx="186" cy="502" rx="14" ry="8" />
+      <ellipse cx="234" cy="502" rx="14" ry="8" />
+    </g>
+    <path d="M192,120 Q210,129 228,120" fill="none" stroke="#CEB9A6" stroke-width="1.4" opacity="0.6" />
+  `;
+}
+
+export const MANNEQUIN_SVG_MARKUP = getMannequinSvgMarkup();
 
 export function buildPatternDefsMarkup(items: StudioGarmentItem[]): string {
   return items
@@ -53,7 +92,8 @@ export function buildPatternDefsMarkup(items: StudioGarmentItem[]): string {
 export function renderStudioSvgMarkup(
   items: StudioGarmentItem[],
   width = STUDIO_CANVAS_WIDTH,
-  height = STUDIO_CANVAS_HEIGHT
+  height = STUDIO_CANVAS_HEIGHT,
+  faceShape?: string
 ): string {
   const sorted = [...items].sort((a, b) => a.zIndex - b.zIndex);
   const patternDefs = buildPatternDefsMarkup(sorted);
@@ -80,13 +120,16 @@ export function renderStudioSvgMarkup(
       ${patternDefs}
     </defs>
     <rect width="${STUDIO_CANVAS_WIDTH}" height="${STUDIO_CANVAS_HEIGHT}" fill="url(#studio-bg)"/>
-    ${MANNEQUIN_SVG_MARKUP}
+    ${getMannequinSvgMarkup(faceShape)}
     ${itemsMarkup}
   </svg>`;
 }
 
-export async function exportStudioSvgToPng(items: StudioGarmentItem[]): Promise<string> {
-  const svgString = renderStudioSvgMarkup(items, STUDIO_CANVAS_WIDTH, STUDIO_CANVAS_HEIGHT);
+export async function exportStudioSvgToPng(
+  items: StudioGarmentItem[],
+  faceShape?: string
+): Promise<string> {
+  const svgString = renderStudioSvgMarkup(items, STUDIO_CANVAS_WIDTH, STUDIO_CANVAS_HEIGHT, faceShape);
   const blob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
   const url = URL.createObjectURL(blob);
 
@@ -118,7 +161,8 @@ export async function exportStudioSvgToPng(items: StudioGarmentItem[]): Promise<
 
 export function createDemoLookbookImageSync(
   items: StudioGarmentItem[],
-  label: string
+  label: string,
+  faceShape?: string
 ): string {
   if (typeof document === "undefined") return "";
   const canvas = document.createElement("canvas");
@@ -140,12 +184,33 @@ export function createDemoLookbookImageSync(
   ctx.ellipse(210, 514, 68, 10, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Head & Neck & Limbs (warm mannequin tone)
+  // Head & Neck & Limbs (warm mannequin tone, face-shape aware)
   ctx.fillStyle = "#F4E7DA";
   ctx.strokeStyle = "#CEB9A6";
   ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.ellipse(210, 64, 21, 26, 0, 0, Math.PI * 2);
+  if (faceShape === "둥근형") {
+    ctx.ellipse(210, 64, 24, 24, 0, 0, Math.PI * 2);
+  } else if (faceShape === "긴형") {
+    ctx.ellipse(210, 62, 18, 30, 0, 0, Math.PI * 2);
+  } else if (faceShape === "사각형(각진형)") {
+    ctx.roundRect(189, 39, 42, 48, [16, 16, 8, 8]);
+  } else if (faceShape === "역삼각형") {
+    ctx.moveTo(210, 38);
+    ctx.bezierCurveTo(232, 38, 234, 52, 228, 66);
+    ctx.quadraticCurveTo(218, 86, 210, 90);
+    ctx.quadraticCurveTo(202, 86, 192, 66);
+    ctx.bezierCurveTo(186, 52, 188, 38, 210, 38);
+    ctx.closePath();
+  } else if (faceShape === "다이아몬드형") {
+    ctx.moveTo(210, 38);
+    ctx.lineTo(233, 62);
+    ctx.lineTo(210, 90);
+    ctx.lineTo(187, 62);
+    ctx.closePath();
+  } else {
+    ctx.ellipse(210, 64, 21, 26, 0, 0, Math.PI * 2);
+  }
   ctx.fill();
   ctx.stroke();
 
@@ -154,7 +219,7 @@ export function createDemoLookbookImageSync(
   ctx.strokeStyle = "#94A3B8";
   ctx.lineWidth = 1.4;
   ctx.beginPath();
-  ctx.arc(210, 58, 21, Math.PI, 0);
+  ctx.arc(210, 58, faceShape === "둥근형" ? 24 : 21, Math.PI, 0);
   ctx.fill();
   ctx.stroke();
 

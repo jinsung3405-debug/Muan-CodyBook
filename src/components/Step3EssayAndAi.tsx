@@ -5,7 +5,11 @@ import {
   StudentProfile,
   TpoPlan,
 } from "../types";
-import { DESIGN_ELEMENT_GROUPS, FORMATIVE_QUIZ_BANKS } from "../data/curriculumData";
+import {
+  DESIGN_ELEMENT_GROUPS,
+  FACE_SHAPES,
+  FORMATIVE_QUIZ_BANKS,
+} from "../data/curriculumData";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -20,6 +24,8 @@ import {
   Send,
 } from "lucide-react";
 
+const QUIZ_COUNT = FORMATIVE_QUIZ_BANKS.length;
+
 interface Step3EssayAndAiProps {
   student: StudentProfile;
   tpoPlan: TpoPlan;
@@ -28,6 +34,8 @@ interface Step3EssayAndAiProps {
   formativeQuiz?: FormativeQuizResult;
   isSubmitted: boolean;
   gasSynced?: boolean;
+  gasStatusMessage?: string;
+  onChangeTpoPlan?: (next: TpoPlan) => void;
   onChangeEssayParts: (next: EssayParts) => void;
   onChangeFormativeQuiz: (next: FormativeQuizResult) => void;
   onFinalSubmit: () => Promise<void>;
@@ -50,9 +58,9 @@ function deriveInitialQuizState(formativeQuiz?: FormativeQuizResult): {
 } {
   if (!formativeQuiz) {
     return {
-      variants: [0, 0, 0, 0, 0],
-      answers: [undefined, undefined, undefined, undefined, undefined],
-      feedbacks: Array.from({ length: 5 }, () => ({ status: "idle" as const })),
+      variants: Array.from({ length: QUIZ_COUNT }, () => 0),
+      answers: Array.from({ length: QUIZ_COUNT }, () => undefined),
+      feedbacks: Array.from({ length: QUIZ_COUNT }, () => ({ status: "idle" as const })),
       checkCount: 0,
       lastScore: null,
     };
@@ -62,7 +70,7 @@ function deriveInitialQuizState(formativeQuiz?: FormativeQuizResult): {
   const answers: Array<number | undefined> = [];
   const feedbacks: SlotFeedback[] = [];
 
-  FORMATIVE_QUIZ_BANKS.forEach((bank, slotIdx) => {
+  FORMATIVE_QUIZ_BANKS.forEach((bank) => {
     const matchedIdx = bank.findIndex(
       (q) => typeof formativeQuiz.answers?.[q.id] === "number"
     );
@@ -92,7 +100,7 @@ function deriveInitialQuizState(formativeQuiz?: FormativeQuizResult): {
     feedbacks,
     checkCount: 1,
     lastScore: formativeQuiz.passed
-      ? FORMATIVE_QUIZ_BANKS.length
+      ? QUIZ_COUNT
       : answers.filter(
           (ans, idx) => ans === FORMATIVE_QUIZ_BANKS[idx][variants[idx]].correctIndex
         ).length,
@@ -107,6 +115,8 @@ export default function Step3EssayAndAi({
   formativeQuiz,
   isSubmitted,
   gasSynced,
+  gasStatusMessage,
+  onChangeTpoPlan,
   onChangeEssayParts,
   onChangeFormativeQuiz,
   onFinalSubmit,
@@ -148,12 +158,16 @@ export default function Step3EssayAndAi({
     ...tpoPlan.designElements.color,
     ...tpoPlan.designElements.pattern,
     ...tpoPlan.designElements.texture,
+    ...(tpoPlan.designElements.neckline || []),
   ];
 
+  const selectedFaceGuide = FACE_SHAPES.find((f) => f.label === tpoPlan.faceShape) ?? null;
+
   const q1Len = essayParts.q1ConceptRecall.trim().length;
+  const qNeckLen = (essayParts.qNecklineFaceMatch || "").trim().length;
   const q2Len = essayParts.q2Counterfactual.trim().length;
   const q3Len = essayParts.q3IntegratedEssay.trim().length;
-  const totalLen = q1Len + q2Len + q3Len;
+  const totalLen = q1Len + qNeckLen + q2Len + q3Len;
 
   const handleSelectQuizOption = (slotIdx: number, optionIdx: number) => {
     setSlotAnswers((prev) => {
@@ -217,7 +231,7 @@ export default function Step3EssayAndAi({
       }
     });
 
-    const passed = correctCount === FORMATIVE_QUIZ_BANKS.length;
+    const passed = correctCount === QUIZ_COUNT;
     const nextCheckCount = checkCount + 1;
 
     setSlotVariants(nextVariants);
@@ -228,7 +242,7 @@ export default function Step3EssayAndAi({
 
     if (passed) {
       setRecheckNotice(
-        `형성평가 ${correctCount}/5문항 모두 정답으로 확인되었습니다. (${nextCheckCount}회차 확인)`
+        `형성평가 ${correctCount}/${QUIZ_COUNT}문항 모두 정답으로 확인되었습니다. (${nextCheckCount}회차 확인)`
       );
     } else {
       setRecheckNotice(
@@ -261,10 +275,10 @@ export default function Step3EssayAndAi({
       (v, idx) => (v + 1) % FORMATIVE_QUIZ_BANKS[idx].length
     );
     setSlotVariants(rotated);
-    setSlotAnswers([undefined, undefined, undefined, undefined, undefined]);
-    setSlotFeedbacks(Array.from({ length: 5 }, () => ({ status: "idle" })));
+    setSlotAnswers(Array.from({ length: QUIZ_COUNT }, () => undefined));
+    setSlotFeedbacks(Array.from({ length: QUIZ_COUNT }, () => ({ status: "idle" })));
     setQuizError("");
-    setRecheckNotice("5문항이 모두 새 문항으로 바뀌었습니다. 다시 풀어 확인해 주세요.");
+    setRecheckNotice(`${QUIZ_COUNT}문항이 모두 새 문항으로 바뀌었습니다. 다시 풀어 확인해 주세요.`);
     if (formativeQuiz) {
       onChangeFormativeQuiz({
         ...formativeQuiz,
@@ -276,13 +290,13 @@ export default function Step3EssayAndAi({
   const isQuizPassed = Boolean(formativeQuiz?.passed);
 
   const handleSubmitClick = async () => {
-    if (q1Len < 10 || q2Len < 10 || q3Len < 20) {
-      setSubmitError("Q1, Q2, Q3 서술 문항을 모두 구체적으로 작성해 주세요.");
+    if (q1Len < 10 || qNeckLen < 10 || q2Len < 10 || q3Len < 20) {
+      setSubmitError("Q1, Q2(얼굴형·네크라인), Q3, Q4 서술 문항을 모두 구체적으로 작성해 주세요.");
       return;
     }
     if (!isQuizPassed) {
       setSubmitError(
-        "아래 마무리 형성평가 5문항을 모두 맞히고 통과해야 최종 제출할 수 있습니다."
+        `아래 마무리 형성평가 ${QUIZ_COUNT}문항을 모두 맞히고 통과해야 최종 제출할 수 있습니다.`
       );
       return;
     }
@@ -310,9 +324,25 @@ export default function Step3EssayAndAi({
             </h1>
             <p className="text-sm text-slate-600 max-w-lg mx-auto">
               {gasSynced
-                ? "Google Drive 이미지 저장 및 시트 기록이 완료되었습니다. 우리 반 갤러리에서 동료평가를 진행해 주세요."
+                ? "Google Drive 이미지 저장 및 구글 시트(제출현황) 기록이 완료되었습니다. 우리 반 갤러리에서 동료평가를 진행해 주세요."
                 : "포트폴리오·서술·형성평가 기록이 저장되었습니다. Step 4에서 친구들 작품을 보고 동료평가를 작성하세요."}
             </p>
+            {!gasSynced && (
+              <div className="max-w-lg mx-auto p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-2">
+                <div>
+                  {gasStatusMessage || "구글 시트 연동 상태를 확인하지 못했습니다. 아래 버튼으로 다시 전송해 주세요."}
+                </div>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={handleSubmitClick}
+                  className="px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isSubmitting ? "animate-spin" : ""}`} aria-hidden="true" />
+                  <span>{isSubmitting ? "구글 시트로 전송 중..." : "구글 시트로 다시 전송"}</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {visualImageDataUrl && (
@@ -383,21 +413,24 @@ export default function Step3EssayAndAi({
         </div>
       )}
 
-      {/* Concise 3-Step Writing Guide */}
+      {/* Concise 4-Step Writing Guide */}
       <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-2">
         <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
           <BrainCircuit className="w-4 h-4 text-blue-600" aria-hidden="true" />
-          <span>핵심 작성 3단계</span>
+          <span>핵심 작성 4단계</span>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs text-slate-700">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs text-slate-700">
           <div className="bg-slate-50 rounded-lg p-2.5">
-            <strong>1) 개념 원리:</strong> 선·색·무늬·재질의 착시·기능 적기
+            <strong>1) 개념 원리:</strong> 선·색·무늬·재질·네크라인 특징
           </div>
           <div className="bg-slate-50 rounded-lg p-2.5">
-            <strong>2) 반대 추론:</strong> 반대 요소 선택 시 생길 문제 비교
+            <strong>2) 얼굴형·네크라인:</strong> 어울림·피할 네크라인 이유
           </div>
           <div className="bg-slate-50 rounded-lg p-2.5">
-            <strong>3) 통합 서술:</strong> TPO·체형 보완·개념 논리 연결
+            <strong>3) 반대 추론:</strong> 반대 요소 선택 시 생길 문제
+          </div>
+          <div className="bg-slate-50 rounded-lg p-2.5">
+            <strong>4) 통합 서술:</strong> TPO·체형·얼굴형·개념 연결
           </div>
         </div>
       </section>
@@ -431,37 +464,42 @@ export default function Step3EssayAndAi({
             </div>
 
             <div className="bg-slate-50 rounded-lg p-3.5 space-y-1">
-              <div className="text-xs font-semibold text-blue-700">② 체형·건강 특성</div>
+              <div className="text-xs font-semibold text-blue-700">② 얼굴형·체형 특성</div>
               <div className="text-xs text-slate-700 leading-relaxed">
+                <div>
+                  <span className="font-semibold">얼굴형:</span>{" "}
+                  {tpoPlan.faceShape || <span className="text-amber-700">미선택</span>}
+                </div>
                 {[...tpoPlan.bodyTraits, tpoPlan.customBodyNote].filter(Boolean).length > 0 ? (
                   [...tpoPlan.bodyTraits, tpoPlan.customBodyNote]
                     .filter(Boolean)
                     .map((item) => <div key={item}>· {item}</div>)
                 ) : (
-                  <div className="text-slate-400">선택 없음</div>
+                  <div className="text-slate-400">체형 선택 없음</div>
                 )}
               </div>
             </div>
 
             <div className="bg-slate-50 rounded-lg p-3.5 space-y-1">
-              <div className="text-xs font-semibold text-blue-700">③ 디자인 4요소</div>
+              <div className="text-xs font-semibold text-blue-700">③ 디자인 5요소</div>
               <div className="text-xs text-slate-700 leading-relaxed space-y-0.5">
                 <div><span className="font-semibold">선:</span> {tpoPlan.designElements.line.join(", ") || "미선택"}</div>
                 <div><span className="font-semibold">색:</span> {tpoPlan.designElements.color.join(", ") || "미선택"}</div>
                 <div><span className="font-semibold">무늬:</span> {tpoPlan.designElements.pattern.join(", ") || "미선택"}</div>
                 <div><span className="font-semibold">재질:</span> {tpoPlan.designElements.texture.join(", ") || "미선택"}</div>
+                <div><span className="font-semibold">네크라인:</span> {(tpoPlan.designElements.neckline || []).join(", ") || "미선택"}</div>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Part 1 & Part 2: Individual Concept Understanding Assessment Box */}
+      {/* Part 1, Neckline & Part 2: Individual Concept Understanding Assessment Box */}
       <section className="bg-[#FEFCE8] border border-amber-200 rounded-xl p-5 sm:p-6 space-y-5">
         <div className="space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label htmlFor="q1-input" className="text-sm sm:text-base font-bold text-slate-900">
-              Q1. [개념 원리] 선택한 선·색·무늬·재질의 착시 효과나 기능적 특징은 무엇인가요?
+              Q1. [개념 원리] 선택한 선·색·무늬·재질·네크라인의 착시 효과나 기능적 특징은 무엇인가요?
             </label>
             <span className="font-mono-tabular text-xs text-slate-500">{q1Len}자</span>
           </div>
@@ -477,15 +515,77 @@ export default function Step3EssayAndAi({
             onChange={(e) =>
               onChangeEssayParts({ ...essayParts, q1ConceptRecall: e.target.value })
             }
-            placeholder="예: 세로선은 키가 커 보이는 착시 효과가 있고, 면 재질은 흡습성과 통기성이 좋습니다."
+            placeholder="예: 세로선은 키가 커 보이는 착시 효과가 있고, 면 재질은 흡습성과 통기성이 좋으며, 브이넥은 목선이 길고 갸름해 보입니다."
             className="w-full p-3.5 rounded-xl border border-amber-300 bg-white text-sm text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
         </div>
 
-        <div className="space-y-2">
+        {/* Dedicated Face Shape & Neckline Prompt */}
+        <div className="space-y-2.5 pt-2 border-t border-amber-200/80">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="q-neckline-input" className="text-sm sm:text-base font-bold text-slate-900">
+              Q2. [얼굴형과 네크라인] 내 얼굴형에 맞는 네크라인과 피해야 할 네크라인의 이유를 작성하세요.
+            </label>
+            <span className="font-mono-tabular text-xs text-slate-500">{qNeckLen}자</span>
+          </div>
+
+          {onChangeTpoPlan && (
+            <div className="bg-white/90 border border-amber-200 rounded-xl p-3 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-bold text-slate-800">
+                  내 얼굴형 선택:{" "}
+                  <span className="text-blue-700">{tpoPlan.faceShape || "선택 안 됨"}</span>
+                </span>
+                <span className="text-slate-500">
+                  선택한 네크라인: {(tpoPlan.designElements.neckline || []).join(", ") || "미선택"}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {FACE_SHAPES.map((face) => {
+                  const active = tpoPlan.faceShape === face.label;
+                  return (
+                    <button
+                      key={face.id}
+                      type="button"
+                      onClick={() => onChangeTpoPlan({ ...tpoPlan, faceShape: face.label })}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? "bg-blue-600 text-white"
+                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      }`}
+                    >
+                      {face.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {selectedFaceGuide && (
+                <div className="text-[11px] text-slate-600 leading-relaxed">
+                  <span className="font-semibold text-rose-700">피해야 할 네크라인:</span>{" "}
+                  {selectedFaceGuide.avoidNote} ·{" "}
+                  <span className="font-semibold text-emerald-700">어울리는 네크라인:</span>{" "}
+                  {selectedFaceGuide.recommendedNecklines.join(", ")}
+                </div>
+              )}
+            </div>
+          )}
+
+          <textarea
+            id="q-neckline-input"
+            rows={3}
+            value={essayParts.qNecklineFaceMatch || ""}
+            onChange={(e) =>
+              onChangeEssayParts({ ...essayParts, qNecklineFaceMatch: e.target.value })
+            }
+            placeholder="예: 저는 둥근형 얼굴이라 비슷한 모양의 라운드넥은 얼굴이 더 둥글어 보여서 피해야 합니다. 대신 브이넥이나 스퀘어넥을 선택하면 시선이 아래로 분산되어 얼굴이 갸름해 보입니다."
+            className="w-full p-3.5 rounded-xl border border-amber-300 bg-white text-sm text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-600"
+          />
+        </div>
+
+        <div className="space-y-2 pt-2 border-t border-amber-200/80">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label htmlFor="q2-input" className="text-sm sm:text-base font-bold text-slate-900">
-              Q2. [역질문] 반대 디자인 요소(예: 가로선, 보색 대비 등)를 썼다면 어떤 문제가 생길까요?
+              Q3. [역질문] 반대 디자인 요소(예: 가로선, 얼굴형에 피해야 할 네크라인 등)를 썼다면 어떤 문제가 생길까요?
             </label>
             <span className="font-mono-tabular text-xs text-slate-500">{q2Len}자</span>
           </div>
@@ -496,7 +596,7 @@ export default function Step3EssayAndAi({
             onChange={(e) =>
               onChangeEssayParts({ ...essayParts, q2Counterfactual: e.target.value })
             }
-            placeholder="예: 가로선은 시선이 좌우로 분산되어 키가 더 작아 보였을 것입니다."
+            placeholder="예: 가로선은 시선이 좌우로 분산되어 키가 더 작아 보였을 것이고, 피해야 할 네크라인을 쓰면 얼굴형 단점이 더 도드라졌을 것입니다."
             className="w-full p-3.5 rounded-xl border border-amber-300 bg-white text-sm text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-600"
           />
         </div>
@@ -506,7 +606,7 @@ export default function Step3EssayAndAi({
       <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label htmlFor="q3-input" className="text-sm sm:text-base font-bold text-slate-900">
-            Q3. 코디 선정 이유 통합 서술 (TPO + 체형 보완 + 디자인 개념)
+            Q4. 코디 선정 이유 통합 서술 (TPO + 체형·얼굴형 보완 + 디자인 개념)
           </label>
           <span className="font-mono-tabular text-xs text-slate-500">{q3Len}자</span>
         </div>
@@ -518,7 +618,7 @@ export default function Step3EssayAndAi({
           onChange={(e) =>
             onChangeEssayParts({ ...essayParts, q3IntegratedEssay: e.target.value })
           }
-          placeholder="예: 미술관 관람 TPO에 맞춰 단정한 옷차림을 기획했습니다. 다리가 길어 보이도록 어두운 세로선 슬랙스로 시선을 아래로 모았습니다..."
+          placeholder="예: 미술관 관람 TPO에 맞춰 단정한 옷차림을 기획했습니다. 다리가 길어 보이도록 어두운 세로선 슬랙스로 시선을 아래로 모았고, 내 얼굴형에 어울리는 네크라인을 선택해..."
           className="w-full p-4 rounded-xl border border-slate-300 bg-slate-50/40 focus:bg-white text-sm sm:text-base text-slate-900 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-600"
         />
 
@@ -528,29 +628,32 @@ export default function Step3EssayAndAi({
             <span className={q1Len >= 10 ? "text-emerald-700 font-medium inline-flex items-center gap-1" : ""}>
               {q1Len >= 10 && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />} Q1 개념
             </span>
+            <span className={qNeckLen >= 10 ? "text-emerald-700 font-medium inline-flex items-center gap-1" : ""}>
+              {qNeckLen >= 10 && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />} Q2 네크라인
+            </span>
             <span className={q2Len >= 10 ? "text-emerald-700 font-medium inline-flex items-center gap-1" : ""}>
-              {q2Len >= 10 && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />} Q2 역질문
+              {q2Len >= 10 && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />} Q3 역질문
             </span>
             <span className={q3Len >= 20 ? "text-emerald-700 font-medium inline-flex items-center gap-1" : ""}>
-              {q3Len >= 20 && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />} Q3 통합
+              {q3Len >= 20 && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />} Q4 통합
             </span>
             <span className={isQuizPassed ? "text-emerald-700 font-medium inline-flex items-center gap-1" : ""}>
-              {isQuizPassed && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />} 형성평가 5/5
+              {isQuizPassed && <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />} 형성평가 {QUIZ_COUNT}/{QUIZ_COUNT}
             </span>
           </div>
         </div>
       </section>
 
-      {/* Part 4: Final 5-Question Formative Assessment */}
+      {/* Part 4: Final Formative Assessment */}
       <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-slate-900">
               <ClipboardCheck className="w-5 h-5 text-blue-600" aria-hidden="true" />
-              <span>마무리 형성평가 5문항</span>
+              <span>마무리 형성평가 {QUIZ_COUNT}문항</span>
             </div>
             <p className="text-xs text-slate-600 mt-0.5">
-              틀린 문항은 다른 문항으로 변경되며, 5문항 모두 맞혀야 제출할 수 있습니다.{" "}
+              틀린 문항은 다른 문항으로 변경되며, {QUIZ_COUNT}문항(네크라인 포함) 모두 맞혀야 제출할 수 있습니다.{" "}
               <span className="font-semibold text-amber-700">
                 (1차 오답 시 채점에 감점 반영)
               </span>
@@ -565,7 +668,7 @@ export default function Step3EssayAndAi({
                   : "bg-amber-50 text-amber-800 border border-amber-200"
               }`}
             >
-              1차 점수 {formativeQuiz.firstAttemptScore}/5점{" "}
+              1차 점수 {formativeQuiz.firstAttemptScore}/{QUIZ_COUNT}점{" "}
               {isQuizPassed ? "· 통과 완료" : "· 재확인 필요"}
             </div>
           )}
@@ -670,8 +773,8 @@ export default function Step3EssayAndAi({
             <span>
               {recheckNotice ||
                 (isQuizPassed
-                  ? `형성평가 5문항 모두 정답! 최종 제출이 활성화되었습니다. (1차 점수: ${formativeQuiz?.firstAttemptScore}/5점)`
-                  : `현재 ${lastCheckedScore ?? 0}/5점 정답입니다. 변경된 문항을 풀고 다시 확인해 주세요. (1차 점수: ${formativeQuiz?.firstAttemptScore ?? 0}/5점)`)}
+                  ? `형성평가 ${QUIZ_COUNT}문항 모두 정답! 최종 제출이 활성화되었습니다. (1차 점수: ${formativeQuiz?.firstAttemptScore}/${QUIZ_COUNT}점)`
+                  : `현재 ${lastCheckedScore ?? 0}/${QUIZ_COUNT}점 정답입니다. 변경된 문항을 풀고 다시 확인해 주세요. (1차 점수: ${formativeQuiz?.firstAttemptScore ?? 0}/${QUIZ_COUNT}점)`)}
             </span>
           </div>
         )}
@@ -729,7 +832,7 @@ export default function Step3EssayAndAi({
             )}
             <span>
               {!isQuizPassed
-                ? "형성평가 5문항 통과 후 제출 가능"
+                ? `형성평가 ${QUIZ_COUNT}문항 통과 후 제출 가능`
                 : isSubmitted
                 ? "수정 내용 다시 제출하기"
                 : "최종 제출 및 클래스룸 전송"}

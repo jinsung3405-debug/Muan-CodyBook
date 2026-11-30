@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { PeerReview, StudentProfile, Submission } from "../types";
 import { PEER_PRAISE_CHIPS } from "../data/curriculumData";
-import { ArrowLeft, CheckCircle2, MessageSquarePlus, Search, Star, X } from "lucide-react";
+import { ArrowLeft, CheckCircle2, MessageSquarePlus, RefreshCw, Search, Star, X } from "lucide-react";
 
 interface Step4PeerGalleryProps {
   currentStudent: StudentProfile;
   submissions: Submission[];
   peerReviews: PeerReview[];
+  isSyncing?: boolean;
+  onRefreshSync: () => Promise<void>;
   onPrev: () => void;
   onSubmitPeerReview: (review: PeerReview) => Promise<void>;
 }
@@ -15,6 +17,8 @@ export default function Step4PeerGallery({
   currentStudent,
   submissions,
   peerReviews,
+  isSyncing,
+  onRefreshSync,
   onPrev,
   onSubmitPeerReview,
 }: Step4PeerGalleryProps) {
@@ -121,6 +125,16 @@ export default function Step4PeerGallery({
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span>이전 단계</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isSyncing}
+            onClick={() => onRefreshSync()}
+            className="min-h-[42px] px-3.5 py-2 rounded-lg border border-blue-200 bg-blue-50 hover:bg-blue-100 text-xs sm:text-sm font-semibold text-blue-700 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+          >
+            <RefreshCw className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`} aria-hidden="true" />
+            <span>{isSyncing ? "친구 작품 불러오는 중..." : "친구 작품 새로고침"}</span>
           </button>
 
           <div className="relative">
@@ -254,9 +268,12 @@ export default function Step4PeerGallery({
                 </div>
 
                 <div className="bg-slate-50 rounded-xl p-4 space-y-2 text-xs text-slate-700">
-                  <div className="font-bold text-slate-900">TPO · 디자인 요소 요약</div>
+                  <div className="font-bold text-slate-900">TPO · 얼굴형 · 디자인 요소 요약</div>
                   <div><span className="font-semibold">상황:</span> {selectedSub.tpoPlan.time} · {selectedSub.tpoPlan.place}</div>
                   <div><span className="font-semibold">목적:</span> {selectedSub.tpoPlan.purpose}</div>
+                  {selectedSub.tpoPlan.faceShape && (
+                    <div><span className="font-semibold">얼굴형:</span> {selectedSub.tpoPlan.faceShape}</div>
+                  )}
                   <div>
                     <span className="font-semibold">디자인 요소:</span>{" "}
                     {[
@@ -264,6 +281,7 @@ export default function Step4PeerGallery({
                       ...selectedSub.tpoPlan.designElements.color,
                       ...selectedSub.tpoPlan.designElements.pattern,
                       ...selectedSub.tpoPlan.designElements.texture,
+                      ...(selectedSub.tpoPlan.designElements.neckline || []),
                     ].join(", ") || "미입력"}
                   </div>
                 </div>
@@ -281,14 +299,22 @@ export default function Step4PeerGallery({
                           {selectedSub.essayParts.q1ConceptRecall || "(미작성)"}
                         </p>
                       </div>
+                      {selectedSub.essayParts.qNecklineFaceMatch && (
+                        <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+                          <div className="text-xs font-bold text-amber-900 mb-1">Q2. 얼굴형과 네크라인</div>
+                          <p className="text-slate-800 leading-relaxed whitespace-pre-line">
+                            {selectedSub.essayParts.qNecklineFaceMatch}
+                          </p>
+                        </div>
+                      )}
                       <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
-                        <div className="text-xs font-bold text-amber-900 mb-1">Q2. 역질문 추론</div>
+                        <div className="text-xs font-bold text-amber-900 mb-1">역질문 추론</div>
                         <p className="text-slate-800 leading-relaxed whitespace-pre-line">
                           {selectedSub.essayParts.q2Counterfactual || "(미작성)"}
                         </p>
                       </div>
                       <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-                        <div className="text-xs font-bold text-slate-700 mb-1">Q3. 최종 통합 서술</div>
+                        <div className="text-xs font-bold text-slate-700 mb-1">최종 통합 서술</div>
                         <p className="text-slate-800 leading-relaxed whitespace-pre-line">
                           {selectedSub.essayParts.q3IntegratedEssay || "(미작성)"}
                         </p>

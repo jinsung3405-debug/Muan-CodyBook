@@ -158,8 +158,140 @@ export const BODY_TRAITS = [
   "추위를 잘 타서 얇게 여러 겹 겹쳐 입기(레이어드)가 필요함",
 ];
 
+export interface FaceShapeGuide {
+  id: string;
+  label: string;
+  shortDesc: string;
+  avoidNecklines: string[];
+  avoidNote: string;
+  recommendedNecklines: string[];
+  reason: string;
+  svgPath: string;
+}
+
+export const FACE_SHAPES: FaceShapeGuide[] = [
+  {
+    id: "round",
+    label: "둥근형",
+    shortDesc: "볼과 턱선이 둥글고 부드러운 얼굴형",
+    avoidNecklines: ["라운드넥"],
+    avoidNote: "라운드넥 (둥근 선이 얼굴형을 더 강조함)",
+    recommendedNecklines: ["브이넥", "스퀘어넥", "퀸앤"],
+    reason: "둥근 얼굴형과 비슷한 라운드넥은 피하고, 브이넥·스퀘어넥·퀸앤으로 세로·직선 시선을 주면 얼굴이 갸름해 보입니다.",
+    svgPath: "M24,8 C36,8 42,18 42,27 C42,37 35,44 24,44 C13,44 6,37 6,27 C6,18 12,8 24,8 Z",
+  },
+  {
+    id: "inverted_triangle",
+    label: "역삼각형",
+    shortDesc: "이마가 넓고 턱 끝이 뾰족한 얼굴형",
+    avoidNecklines: ["브이넥"],
+    avoidNote: "브이넥 (뾰족한 턱선과 V모양이 겹쳐 강조됨)",
+    recommendedNecklines: ["라운드넥", "보트넥", "오프숄더"],
+    reason: "뾰족한 턱선을 강조하는 브이넥은 피하고, 라운드넥·보트넥·오프숄더처럼 부드러운 곡선이나 가로선으로 시선을 분산합니다.",
+    svgPath: "M24,8 C35,8 41,14 40,22 C39,30 31,42 24,45 C17,42 9,30 8,22 C7,14 13,8 24,8 Z",
+  },
+  {
+    id: "square",
+    label: "사각형(각진형)",
+    shortDesc: "광대와 아래턱 선이 각지고 뚜렷한 얼굴형",
+    avoidNecklines: ["스퀘어넥"],
+    avoidNote: "스퀘어넥 (각진 턱선과 네모 모양이 겹쳐 강조됨)",
+    recommendedNecklines: ["라운드넥", "보트넥", "오프숄더"],
+    reason: "각진 인상을 강조하는 스퀘어넥은 피하고, 곡선이나 부드러운 가로선(라운드넥·보트넥·오프숄더)으로 턱선을 완화합니다.",
+    svgPath: "M24,8 C35,8 40,14 40,23 L39,37 L33,43 L15,43 L9,37 L8,23 C8,14 13,8 24,8 Z",
+  },
+  {
+    id: "long",
+    label: "긴형",
+    shortDesc: "얼굴의 가로 길이보다 세로 길이가 긴 얼굴형",
+    avoidNecklines: ["브이넥"],
+    avoidNote: "깊게 파여진 네크라인 (깊게 파인 V넥·U넥은 세로 길이를 강조함)",
+    recommendedNecklines: ["터틀넥", "보트넥", "라운드넥", "홀터넥"],
+    reason: "깊게 파여진 네크라인은 얼굴이 더 길어 보이므로 피하고, 터틀넥·보트넥·홀터넥처럼 목을 감싸거나 가로선을 활용해 균형을 맞춥니다.",
+    svgPath: "M24,5 C33,5 38,14 38,26 C38,38 32,46 24,46 C16,46 10,38 10,26 C10,14 15,5 24,5 Z",
+  },
+  {
+    id: "diamond",
+    label: "다이아몬드형",
+    shortDesc: "광대뼈가 도드라지고 이마와 턱이 좁은 얼굴형",
+    avoidNecklines: ["보트넥", "오프숄더"],
+    avoidNote: "보트넥, 오프숄더 (가로선이 넓은 광대 부위를 더 강조함)",
+    recommendedNecklines: ["브이넥", "라운드넥", "스퀘어넥"],
+    reason: "어깨·목 주변 가로선을 강조하는 보트넥·오프숄더는 피하고, 브이넥·라운드넥·스퀘어넥으로 시선을 중앙과 아래로 모아줍니다.",
+    svgPath: "M24,7 C30,7 36,15 41,24 C36,34 30,44 24,45 C18,44 12,34 7,24 C12,15 18,7 24,7 Z",
+  },
+  {
+    id: "oval",
+    label: "달걀형",
+    shortDesc: "이마와 턱의 비율이 조화로운 황금비율 얼굴형",
+    avoidNecklines: [],
+    avoidNote: "피해야 할 네크라인 없음 (모든 네크라인이 잘 어울림)",
+    recommendedNecklines: ["브이넥", "라운드넥", "스퀘어넥", "보트넥", "오프숄더", "터틀넥", "퀸앤", "홀터넥"],
+    reason: "황금비율의 얼굴형으로 피해야 할 네크라인이 없으며, TPO와 개성에 맞춰 모든 네크라인을 자유롭게 선택할 수 있습니다.",
+    svgPath: "M24,7 C34,7 39,16 39,26 C39,36 32,44 24,44 C16,44 9,36 9,26 C9,16 14,7 24,7 Z",
+  },
+];
+
+export interface NecklineTypeGuide {
+  id: string;
+  name: string;
+  hint: string;
+  svgMarkup: string;
+}
+
+export const NECKLINE_TYPES: NecklineTypeGuide[] = [
+  {
+    id: "vneck",
+    name: "브이넥",
+    hint: "V자 형태 · 목과 얼굴이 길고 갸름해 보임",
+    svgMarkup: `<path d="M18,6 L18,17 L24,27 L30,17 L30,6" fill="#FDE8D7" stroke="#94A3B8" stroke-width="1"/><path d="M6,42 C6,24 12,18 18,17 L24,27 L30,17 C36,18 42,24 42,42 Z" fill="#1E293B"/><path d="M18,17 L24,27 L30,17" fill="none" stroke="#F97316" stroke-width="2.2" stroke-linejoin="round"/>`,
+  },
+  {
+    id: "round",
+    name: "라운드넥",
+    hint: "둥근 곡선 · 부드럽고 친근한 인상",
+    svgMarkup: `<path d="M18,6 L18,17 Q24,24 30,17 L30,6" fill="#FDE8D7" stroke="#94A3B8" stroke-width="1"/><path d="M6,42 C6,24 12,18 18,17 Q24,24 30,17 C36,18 42,24 42,42 Z" fill="#1E293B"/><path d="M18,17 Q24,24 30,17" fill="none" stroke="#F97316" stroke-width="2.2"/>`,
+  },
+  {
+    id: "square",
+    name: "스퀘어넥",
+    hint: "네모 직선 · 쇄골 강조, 둥근형 보완",
+    svgMarkup: `<path d="M18,6 L18,17 L16,17 L16,27 L32,27 L32,17 L30,17 L30,6" fill="#FDE8D7" stroke="#94A3B8" stroke-width="1"/><path d="M6,42 C6,24 12,18 16,17 L16,27 L32,27 L32,17 C36,18 42,24 42,42 Z" fill="#1E293B"/><path d="M16,17 L16,27 L32,27 L32,17" fill="none" stroke="#F97316" stroke-width="2.2" stroke-linejoin="round"/>`,
+  },
+  {
+    id: "boat",
+    name: "보트넥",
+    hint: "가로로 완만함 · 어깨·턱선 균형 완화",
+    svgMarkup: `<path d="M18,6 L18,16 Q24,21 30,16 L30,6" fill="#FDE8D7" stroke="#94A3B8" stroke-width="1"/><path d="M6,42 C6,24 10,18 12,16 Q24,22 36,16 C38,18 42,24 42,42 Z" fill="#1E293B"/><path d="M12,16 Q24,22 36,16" fill="none" stroke="#F97316" stroke-width="2.2"/>`,
+  },
+  {
+    id: "offshoulder",
+    name: "오프숄더",
+    hint: "어깨를 가로로 잇는 선 · 좁은 상체 보완",
+    svgMarkup: `<path d="M18,6 L18,17 C12,18 7,22 7,28 L41,28 C41,22 36,18 30,17 L30,6" fill="#FDE8D7" stroke="#94A3B8" stroke-width="1"/><rect x="6" y="27" width="36" height="15" rx="2" fill="#1E293B"/><line x1="6" y1="27" x2="42" y2="27" stroke="#F97316" stroke-width="2.2"/>`,
+  },
+  {
+    id: "turtleneck",
+    name: "터틀넥",
+    hint: "목을 감싸는 형태 · 긴 얼굴형·보온에 적합",
+    svgMarkup: `<path d="M18,6 L18,13 L30,13 L30,6" fill="#FDE8D7" stroke="#94A3B8" stroke-width="1"/><path d="M6,42 C6,24 12,18 17,17 L17,11 L31,11 L31,17 C36,18 42,24 42,42 Z" fill="#1E293B"/><rect x="17" y="11" width="14" height="6" fill="none" stroke="#F97316" stroke-width="2"/>`,
+  },
+  {
+    id: "queenanne",
+    name: "퀸앤",
+    hint: "각과 곡선 조합 · 목이 길어 보이고 우아함",
+    svgMarkup: `<path d="M18,6 L18,16 L14,18 L17,26 L24,29 L31,26 L34,18 L30,16 L30,6" fill="#FDE8D7" stroke="#94A3B8" stroke-width="1"/><path d="M6,42 C6,24 10,18 14,18 L17,26 L24,29 L31,26 L34,18 C38,18 42,24 42,42 Z" fill="#1E293B"/><path d="M14,18 L17,26 L24,29 L31,26 L34,18" fill="none" stroke="#F97316" stroke-width="2" stroke-linejoin="round"/>`,
+  },
+  {
+    id: "halter",
+    name: "홀터넥",
+    hint: "목 뒤로 감싸는 선 · 어깨·목선 균형",
+    svgMarkup: `<path d="M18,6 L18,13 L9,26 L9,42 L39,42 L39,26 L30,13 L30,6" fill="#FDE8D7" stroke="#94A3B8" stroke-width="1"/><path d="M17,12 L31,12 L39,42 L9,42 Z" fill="#1E293B"/><path d="M9,42 L17,12 L31,12 L39,42" fill="none" stroke="#F97316" stroke-width="2" stroke-linejoin="round"/>`,
+  },
+];
+
 export const DESIGN_ELEMENT_GROUPS: Array<{
-  key: "line" | "color" | "pattern" | "texture";
+  key: "line" | "color" | "pattern" | "texture" | "neckline";
   label: string;
   subtitle: string;
   placeholder: string;
@@ -218,6 +350,16 @@ export const DESIGN_ELEMENT_GROUPS: Array<{
       { value: "플리스·방풍 점퍼", hint: "일교차·바람 차단" },
       { value: "린넨·시어서커", hint: "통풍 잘되고 시원함" },
     ],
+  },
+  {
+    key: "neckline",
+    label: "네크라인 (Neckline)",
+    subtitle: "의류의 목 부분 디자인 · 내 얼굴형 보완",
+    placeholder: "내 얼굴형에 맞춰 피해야 할 네크라인과 선택한 네크라인의 보완 효과를 적으세요 (미작성 시 감점)",
+    options: NECKLINE_TYPES.map((n) => ({
+      value: n.name,
+      hint: n.hint,
+    })),
   },
 ];
 
@@ -441,6 +583,48 @@ export const FORMATIVE_QUIZ_BANKS: FormativeQuizQuestion[][] = [
       explanation: "공공장소나 협업 활동에서는 활동성과 청결·단정함을 함께 갖춰 타인을 배려해야 합니다.",
     },
   ],
+  // Slot 5: 네크라인 (Neckline) — 얼굴형에 따른 네크라인 수업 자료 기반
+  [
+    {
+      id: "fq-6-a",
+      topic: "네크라인(Neckline)",
+      question: "둥근형 얼굴인 학생이 얼굴형이 더 둥글어 보이지 않도록 피해야 할 네크라인과 잘 어울리는 네크라인의 짝은?",
+      options: [
+        "피해야 할 네크라인: 브이넥 / 잘 어울리는 네크라인: 라운드넥",
+        "피해야 할 네크라인: 라운드넥 / 잘 어울리는 네크라인: 브이넥·스퀘어넥·퀸앤",
+        "피해야 할 네크라인: 스퀘어넥 / 잘 어울리는 네크라인: 터틀넥",
+        "피해야 할 네크라인: 없음 / 잘 어울리는 네크라인: 라운드넥만 가능",
+      ],
+      correctIndex: 1,
+      explanation: "얼굴형과 비슷한 모양의 네크라인은 얼굴형을 더 강조하므로, 둥근형은 라운드넥을 피하고 브이넥·스퀘어넥·퀸앤을 선택하는 것이 좋습니다.",
+    },
+    {
+      id: "fq-6-b",
+      topic: "네크라인(Neckline)",
+      question: "역삼각형과 사각형(각진형) 얼굴이 얼굴형의 특징을 더 강조하지 않기 위해 각각 피해야 할 네크라인은?",
+      options: [
+        "역삼각형은 브이넥, 사각형(각진형)은 스퀘어넥을 피해야 한다.",
+        "역삼각형은 라운드넥, 사각형(각진형)은 보트넥을 피해야 한다.",
+        "역삼각형은 보트넥, 사각형(각진형)은 오프숄더를 피해야 한다.",
+        "역삼각형과 사각형 모두 터틀넥만 피하면 된다.",
+      ],
+      correctIndex: 0,
+      explanation: "역삼각형은 뾰족한 턱선과 비슷한 브이넥을, 사각형(각진형)은 각진 선과 비슷한 스퀘어넥을 피하고 라운드넥·보트넥·오프숄더로 보완합니다.",
+    },
+    {
+      id: "fq-6-c",
+      topic: "네크라인(Neckline)",
+      question: "얼굴형에 따른 네크라인 원리에 대한 설명으로 옳은 것은?",
+      options: [
+        "긴형 얼굴은 얼굴이 짧아 보이도록 깊게 파인 브이넥을 입는 것이 가장 좋다.",
+        "다이아몬드형 얼굴은 넓은 광대를 보완하기 위해 보트넥과 오프숄더를 주로 입는다.",
+        "긴형 얼굴은 깊게 파여진 네크라인을 피하고 터틀넥·보트넥·홀터넥 등을 선택하며, 달걀형은 모든 네크라인이 잘 어울린다.",
+        "내 얼굴형과 똑같은 모양의 네크라인을 골라야 얼굴이 가장 자연스럽게 보완된다.",
+      ],
+      correctIndex: 2,
+      explanation: "얼굴형과 비슷한 네크라인은 단점을 강조하므로 피해야 합니다. 긴형은 깊게 파인 네크라인을 피하고, 달걀형은 황금비율이라 모든 네크라인이 잘 어울립니다.",
+    },
+  ],
 ];
 
 export const FORMATIVE_QUIZ_QUESTIONS: FormativeQuizQuestion[] =
@@ -589,6 +773,90 @@ export const GARMENT_TEMPLATES: GarmentTemplate[] = [
       <path d="M-18,-78 L0,-66 L18,-78 L54,-64 L72,-6 L55,0 L44,-36 L41,66 L-41,66 L-44,-36 L-55,0 L-72,-6 L-54,-64 Z" fill="${p || c}" stroke="#0F172A" stroke-width="2.2" stroke-linejoin="round"/>
       <path d="M-18,-78 L-7,-54 L0,-66 L7,-54 L18,-78" fill="${c}" stroke="#0F172A" stroke-width="1.8"/>
       <line x1="0" y1="-66" x2="0" y2="-34" stroke="#F8FAFC" stroke-width="1.8"/>
+    `,
+  },
+  {
+    id: "squareneck_top",
+    name: "스퀘어넥 탑",
+    category: "상의",
+    defaultX: 210,
+    defaultY: 192,
+    defaultZ: 2,
+    defaultColor: "#F8FAFC",
+    viewBox: "-90 -80 180 154",
+    renderPaths: (c, p) => `
+      <path d="M-23,-76 L-17,-76 L-17,-46 L17,-46 L17,-76 L23,-76 L54,-64 L85,62 L70,66 L44,-34 L41,66 L-41,66 L-44,-34 L-70,66 L-85,62 L-54,-64 Z" fill="${p || c}" stroke="#1E293B" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M-17,-76 L-17,-46 L17,-46 L17,-76" fill="none" stroke="#1E293B" stroke-width="2.3" stroke-linejoin="round"/>
+    `,
+  },
+  {
+    id: "boatneck_top",
+    name: "보트넥 티셔츠",
+    category: "상의",
+    defaultX: 210,
+    defaultY: 192,
+    defaultZ: 2,
+    defaultColor: "#CBD5E1",
+    viewBox: "-90 -80 180 154",
+    renderPaths: (c, p) => `
+      <path d="M-36,-72 Q0,-56 36,-72 L54,-64 L85,62 L70,66 L44,-34 L41,66 L-41,66 L-44,-34 L-70,66 L-85,62 L-54,-64 Z" fill="${p || c}" stroke="#1E293B" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M-36,-72 Q0,-56 36,-72" fill="none" stroke="#1E293B" stroke-width="2.3"/>
+    `,
+  },
+  {
+    id: "turtleneck_knit",
+    name: "터틀넥 니트",
+    category: "상의",
+    defaultX: 210,
+    defaultY: 192,
+    defaultZ: 2,
+    defaultColor: "#1E293B",
+    viewBox: "-90 -96 180 170",
+    renderPaths: (c, p) => `
+      <path d="M-14,-92 L14,-92 L16,-74 L54,-64 L85,62 L70,66 L44,-34 L41,66 L-41,66 L-44,-34 L-70,66 L-85,62 L-54,-64 L-16,-74 Z" fill="${p || c}" stroke="#0F172A" stroke-width="2.2" stroke-linejoin="round"/>
+      <rect x="-15" y="-92" width="30" height="16" rx="3" fill="${c}" stroke="#0F172A" stroke-width="2"/>
+    `,
+  },
+  {
+    id: "offshoulder_top",
+    name: "오프숄더 탑",
+    category: "상의",
+    defaultX: 210,
+    defaultY: 192,
+    defaultZ: 2,
+    defaultColor: "#FB7185",
+    viewBox: "-84 -68 168 142",
+    renderPaths: (c, p) => `
+      <path d="M-58,-52 L58,-52 L78,34 L63,38 L44,-26 L41,66 L-41,66 L-44,-26 L-63,38 L-78,34 Z" fill="${p || c}" stroke="#1E293B" stroke-width="2.2" stroke-linejoin="round"/>
+      <line x1="-58" y1="-52" x2="58" y2="-52" stroke="#1E293B" stroke-width="2.4"/>
+    `,
+  },
+  {
+    id: "queenanne_top",
+    name: "퀸앤넥 블라우스",
+    category: "상의",
+    defaultX: 210,
+    defaultY: 192,
+    defaultZ: 2,
+    defaultColor: "#C4B5FD",
+    viewBox: "-90 -80 180 154",
+    renderPaths: (c, p) => `
+      <path d="M-30,-72 L-22,-48 L0,-38 L22,-48 L30,-72 L54,-64 L85,62 L70,66 L44,-34 L41,66 L-41,66 L-44,-34 L-70,66 L-85,62 L-54,-64 Z" fill="${p || c}" stroke="#1E293B" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M-30,-72 L-22,-48 L0,-38 L22,-48 L30,-72" fill="none" stroke="#1E293B" stroke-width="2.2" stroke-linejoin="round"/>
+    `,
+  },
+  {
+    id: "halterneck_top",
+    name: "홀터넥 탑",
+    category: "상의",
+    defaultX: 210,
+    defaultY: 192,
+    defaultZ: 2,
+    defaultColor: "#0284C7",
+    viewBox: "-52 -92 104 166",
+    renderPaths: (c, p) => `
+      <path d="M-15,-86 L15,-86 L43,66 L-43,66 Z" fill="${p || c}" stroke="#1E293B" stroke-width="2.2" stroke-linejoin="round"/>
+      <rect x="-15" y="-86" width="30" height="8" rx="2" fill="${c}" stroke="#1E293B" stroke-width="1.8"/>
     `,
   },
 

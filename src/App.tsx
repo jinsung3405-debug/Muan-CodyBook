@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AiEvaluation,
   AppMode,
@@ -29,6 +29,7 @@ import {
   saveSubmissions,
 } from "./utils/storage";
 import {
+  fetchCloudSyncData,
   sendPeerReviewToGas,
   sendSubmissionToGas,
   sendTeacherGradeToGas,
@@ -69,6 +70,8 @@ export default function App() {
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [showAssessmentPlan, setShowAssessmentPlan] = useState(false);
   const [toastMessage, setToastMessage] = useState("");
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [lastGasError, setLastGasError] = useState("");
 
   const activeStudentRef = useRef<StudentProfile | null>(activeStudent);
   const lastNonTeacherRef = useRef<{ mode: "login" | "student"; step: StudentStep }>({
@@ -116,32 +119,113 @@ export default function App() {
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
+  const gasSettingsRef = useRef<GasSettings>(gasSettings);
+  useEffect(() => {
+    gasSettingsRef.current = gasSettings;
+  }, [gasSettings]);
+
+  const syncFromCloud = useCallback(async (overrideSettings?: GasSettings) => {
+    setIsSyncing(true);
+    try {
+      const targetSettings = overrideSettings ?? gasSettingsRef.current;
+      const cloud = await fetchCloudSyncData(targetSettings);
+
+      if (cloud.submissions.length > 0) {
+        setSubmissions((prev) => {
+          const map = new Map<string, Submission>();
+          for (const item of prev) {
+            map.set(item.id, item);
+          }
+          for (const remote of cloud.submissions) {
+            const local = map.get(remote.id);
+            if (!local) {
+              map.set(remote.id, remote);
+            } else {
+              map.set(remote.id, {
+                ...local,
+                ...remote,
+                tpoPlan:
+                  remote.tpoPlan.designElements.line.length > 0 ||
+                  remote.tpoPlan.time ||
+                  remote.tpoPlan.place
+                    ? remote.tpoPlan
+                    : local.tpoPlan,
+                essayParts:
+                  remote.essayParts.q1ConceptRecall || remote.essayParts.q3IntegratedEssay
+                    ? remote.essayParts
+                    : local.essayParts,
+                visualImageDataUrl: local.visualImageDataUrl?.startsWith("data:image/")
+                  ? local.visualImageDataUrl
+                  : remote.visualImageDataUrl || local.visualImageDataUrl,
+                aiEvaluation: remote.aiEvaluation || local.aiEvaluation,
+                teacherGrade: remote.teacherGrade || local.teacherGrade,
+              });
+            }
+          }
+          return Array.from(map.values()).sort(
+            (a, b) =>
+              new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime()
+          );
+        });
+      }
+
+      if (cloud.peerReviews.length > 0) {
+        setPeerReviews((prev) => {
+          const map = new Map<string, PeerReview>();
+          for (const r of prev) map.set(r.id, r);
+          for (const r of cloud.peerReviews) map.set(r.id, r);
+          return Array.from(map.values()).sort(
+            (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+          );
+        });
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  }, []);
+
   useEffect(() => {
     let active = true;
     fetch("/api/gas-settings")
       .then((res) => (res.ok ? res.json() : null))
       .then((serverCfg) => {
-        if (!active || !serverCfg || typeof serverCfg.webAppUrl !== "string") return;
-        setGasSettings((prev) => {
-          if (prev.explicitDemoMode) return prev;
-          if (!serverCfg.webAppUrl && prev.webAppUrl) return prev;
-          const merged: GasSettings = {
-            ...prev,
-            webAppUrl: serverCfg.webAppUrl || prev.webAppUrl,
-            classroomCourseId: serverCfg.classroomCourseId || prev.classroomCourseId,
-            classroomCourseWorkId: serverCfg.classroomCourseWorkId || prev.classroomCourseWorkId,
-          };
-          saveGasSettings(merged);
-          return merged;
-        });
+        if (!active) return;
+        let nextSettings = gasSettingsRef.current;
+        if (serverCfg && typeof serverCfg.webAppUrl === "string") {
+          setGasSettings((prev) => {
+            if (prev.explicitDemoMode) return prev;
+            if (!serverCfg.webAppUrl && prev.webAppUrl) return prev;
+            const merged: GasSettings = {
+              ...prev,
+              webAppUrl: serverCfg.webAppUrl || prev.webAppUrl,
+              classroomCourseId: serverCfg.classroomCourseId || prev.classroomCourseId,
+              classroomCourseWorkId: serverCfg.classroomCourseWorkId || prev.classroomCourseWorkId,
+            };
+            saveGasSettings(merged);
+            nextSettings = merged;
+            return merged;
+          });
+        }
+        syncFromCloud(nextSettings);
       })
       .catch(() => {
-        // offline/local fallback
+        syncFromCloud();
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [syncFromCloud]);
+
+  // Auto-sync classmates' works & peer reviews when viewing Step 4 or Teacher Dashboard
+  useEffect(() => {
+    const needsLiveSync = mode === "teacher" || (mode === "student" && currentStep === 4);
+    if (!needsLiveSync) return;
+    syncFromCloud();
+    const timer = window.setInterval(() => {
+      syncFromCloud();
+    }, 12000);
+    return () => window.clearInterval(timer);
+  }, [mode, currentStep, syncFromCloud]);
 
   useEffect(() => {
     saveSubmissions(submissions);
@@ -212,13 +296,20 @@ export default function App() {
     );
 
     if (existing) {
-      setTpoPlan(existing.tpoPlan);
+      setTpoPlan({
+        ...existing.tpoPlan,
+        designElements: {
+          ...existing.tpoPlan.designElements,
+          neckline: existing.tpoPlan.designElements?.neckline || [],
+        },
+      });
       setVisualMode(existing.visualMode);
       setStudioItems(existing.studioItems || DEFAULT_STUDIO_ITEMS);
       setVisualImageDataUrl(existing.visualImageDataUrl);
       setEssayParts(
         existing.essayParts || {
           q1ConceptRecall: "",
+          qNecklineFaceMatch: "",
           q2Counterfactual: "",
           q3IntegratedEssay: existing.essay || "",
         }
@@ -290,6 +381,7 @@ export default function App() {
 
     setActiveSubmissionId(id);
     setActiveGasSynced(gasRes.synced);
+    setLastGasError(gasRes.synced ? "" : gasRes.message);
     setMaxReachedStep(4);
     showToast(gasRes.message);
   };
@@ -419,6 +511,10 @@ export default function App() {
                 visualMode={visualMode}
                 studioItems={studioItems}
                 visualImageDataUrl={visualImageDataUrl}
+                faceShape={tpoPlan.faceShape}
+                onChangeFaceShape={(faceShape) =>
+                  setTpoPlan((prev) => ({ ...prev, faceShape }))
+                }
                 onChangeMode={setVisualMode}
                 onChangeStudioItems={setStudioItems}
                 onSaveVisualImage={setVisualImageDataUrl}
@@ -436,6 +532,8 @@ export default function App() {
                 formativeQuiz={formativeQuiz}
                 isSubmitted={Boolean(activeSubmissionId)}
                 gasSynced={activeGasSynced}
+                gasStatusMessage={lastGasError}
+                onChangeTpoPlan={setTpoPlan}
                 onChangeEssayParts={setEssayParts}
                 onChangeFormativeQuiz={setFormativeQuiz}
                 onFinalSubmit={handleFinalSubmit}
@@ -450,6 +548,8 @@ export default function App() {
                 currentStudent={activeStudent}
                 submissions={submissions}
                 peerReviews={peerReviews}
+                isSyncing={isSyncing}
+                onRefreshSync={() => syncFromCloud()}
                 onPrev={() => goToStep(3)}
                 onSubmitPeerReview={handleSubmitPeerReview}
               />
@@ -462,6 +562,8 @@ export default function App() {
             submissions={submissions}
             peerReviews={peerReviews}
             gasSettings={gasSettings}
+            isSyncing={isSyncing}
+            onRefreshSync={() => syncFromCloud()}
             onSaveAiEvaluation={handleSaveAiEvaluation}
             onConfirmGrade={handleConfirmTeacherGrade}
             onOpenSettings={() => setShowSettingsModal(true)}

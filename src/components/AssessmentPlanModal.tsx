@@ -108,7 +108,7 @@ export default function AssessmentPlanModal({ onClose }: AssessmentPlanModalProp
 
             <div className="bg-amber-50/70 border border-amber-200 rounded-xl p-3.5 text-xs text-slate-700 space-y-1">
               <div className="font-semibold text-amber-900">
-                감점·유의사항: 1단계 디자인 4요소(선·색·무늬·재질) 특징 미작성 또는 마무리 형성평가 오답 시 해당 기준에 반영됩니다.
+                감점·유의사항: 1단계 디자인 5요소(선·색·무늬·재질·네크라인) 특징 및 얼굴형 보완 미작성 또는 마무리 형성평가 오답 시 해당 기준에 반영됩니다.
               </div>
               {ASSESSMENT_OVERVIEW.regulationNotes.map((note) => (
                 <div key={note}>○ {note}</div>

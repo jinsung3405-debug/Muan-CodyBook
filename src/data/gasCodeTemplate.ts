@@ -39,21 +39,124 @@ function doGet(e) {
 
   if (action === 'list') {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = getOrCreateSheet_(ss, CONFIG.SHEET_SUBMISSIONS, getSubmissionHeaders_());
-    var rows = sheet.getDataRange().getValues();
+    var subSheet = getOrCreateSheet_(ss, CONFIG.SHEET_SUBMISSIONS, getSubmissionHeaders_());
+    var subRows = subSheet.getDataRange().getValues();
+
+    var gradeMap = {};
+    var gradeSheet = ss.getSheetByName(CONFIG.SHEET_FINAL_GRADES);
+    if (gradeSheet) {
+      var gradeRows = gradeSheet.getDataRange().getValues();
+      for (var g = 1; g < gradeRows.length; g++) {
+        var gId = String(gradeRows[g][0] || '');
+        if (!gId) continue;
+        gradeMap[gId] = {
+          tpoScore: Number(gradeRows[g][5] || 0),
+          logicScore: Number(gradeRows[g][6] || 0),
+          visualScore: Number(gradeRows[g][7] || 0),
+          totalScore: Number(gradeRows[g][8] || 0),
+          weightedScore: Number(gradeRows[g][9] || 0),
+          teacherComment: String(gradeRows[g][11] || ''),
+          confirmed: true,
+          confirmedAt: gradeRows[g][1] ? String(gradeRows[g][1]) : undefined,
+          classroomSynced: String(gradeRows[g][12] || '') === '완료',
+          reportDocUrl: String(gradeRows[g][13] || '') || undefined,
+          emailSent: String(gradeRows[g][14] || '').indexOf('발송 완료') === 0,
+          emailRecipient: String(gradeRows[g][15] || '') || undefined
+        };
+      }
+    }
+
     var items = [];
-    for (var i = 1; i < rows.length; i++) {
+    for (var i = 1; i < subRows.length; i++) {
+      var row = subRows[i];
+      var subId = String(row[0] || '');
+      if (!subId) continue;
+
+      var driveUrl = String(row[10] || '');
+      var displayImgUrl = toDriveThumbnailUrl_(driveUrl);
+
+      var rawSnapshot = null;
+      if (row.length > 20 && row[20]) {
+        try {
+          rawSnapshot = JSON.parse(String(row[20]));
+        } catch (ignore) {}
+      }
+
+      var tpoParts = String(row[5] || '').split(' / ');
+      var fallbackTpo = {
+        time: tpoParts[0] || '',
+        place: tpoParts[1] || '',
+        purpose: tpoParts[2] || '',
+        selectedTags: [],
+        faceShape: '',
+        bodyTraits: row[6] ? String(row[6]).split(', ') : [],
+        customBodyNote: '',
+        designElements: { line: [], color: [], pattern: [], texture: [], neckline: [], notes: {} }
+      };
+
+      var parsedTpo = (rawSnapshot && rawSnapshot.tpoPlan) ? rawSnapshot.tpoPlan : fallbackTpo;
+      if (!parsedTpo.designElements) {
+        parsedTpo.designElements = { line: [], color: [], pattern: [], texture: [], neckline: [], notes: {} };
+      } else if (!parsedTpo.designElements.neckline) {
+        parsedTpo.designElements.neckline = [];
+      }
+
+      var essayParts = (rawSnapshot && rawSnapshot.essayParts) ? rawSnapshot.essayParts : {
+        q1ConceptRecall: String(row[11] || ''),
+        qNecklineFaceMatch: '',
+        q2Counterfactual: String(row[12] || ''),
+        q3IntegratedEssay: String(row[13] || '')
+      };
+
       items.push({
-        id: rows[i][0],
-        submittedAt: rows[i][1],
-        classNum: rows[i][2],
-        studentNum: rows[i][3],
-        name: rows[i][4],
-        tpoSummary: rows[i][5],
-        imageUrl: rows[i][10]
+        id: subId,
+        submittedAt: String(row[1] || ''),
+        updatedAt: String(row[1] || ''),
+        student: {
+          grade: (rawSnapshot && rawSnapshot.student && rawSnapshot.student.grade) ? rawSnapshot.student.grade : 1,
+          classNum: Number(row[2] || 1),
+          studentNum: Number(row[3] || 1),
+          name: String(row[4] || ''),
+          email: (rawSnapshot && rawSnapshot.student && rawSnapshot.student.email) ? rawSnapshot.student.email : undefined
+        },
+        tpoPlan: parsedTpo,
+        visualMode: String(row[9] || 'studio'),
+        visualImageDataUrl: displayImgUrl,
+        gasImageUrl: driveUrl,
+        gasSynced: true,
+        essayParts: essayParts,
+        essay: essayParts.q3IntegratedEssay || '',
+        formativeQuiz: (rawSnapshot && rawSnapshot.formativeQuiz) ? rawSnapshot.formativeQuiz : undefined,
+        aiEvaluation: (rawSnapshot && rawSnapshot.aiEvaluation) ? rawSnapshot.aiEvaluation : undefined,
+        teacherGrade: gradeMap[subId] || undefined
       });
     }
-    return jsonResponse({ status: 'ok', submissions: items });
+
+    var reviews = [];
+    var peerSheet = ss.getSheetByName(CONFIG.SHEET_PEER_REVIEWS);
+    if (peerSheet) {
+      var peerRows = peerSheet.getDataRange().getValues();
+      for (var p = 1; p < peerRows.length; p++) {
+        var pr = peerRows[p];
+        if (!pr[0]) continue;
+        reviews.push({
+          id: String(pr[0]),
+          createdAt: String(pr[1] || ''),
+          submissionId: String(pr[2] || ''),
+          targetClassNum: Number(pr[3] || 1),
+          targetStudentName: String(pr[4] || ''),
+          reviewerClassNum: Number(pr[5] || 1),
+          reviewerStudentNum: Number(pr[6] || 1),
+          reviewerName: String(pr[7] || ''),
+          tpoFitRating: Number(pr[8] || 5),
+          designElementRating: Number(pr[9] || 5),
+          visualQualityRating: Number(pr[10] || 5),
+          comment: String(pr[11] || '')
+        });
+      }
+    }
+
+    return jsonResponse({ status: 'ok', submissions: items, peerReviews: reviews });
   }
 
   return jsonResponse({ status: 'ok' });
@@ -92,27 +195,50 @@ function handleSubmission_(ss, data) {
   }
 
   var tpoSummary = [data.tpoPlan.time, data.tpoPlan.place, data.tpoPlan.purpose].filter(Boolean).join(' / ');
-  var bodySummary = (data.tpoPlan.bodyTraits || []).concat(data.tpoPlan.customBodyNote ? [data.tpoPlan.customBodyNote] : []).join(', ');
+  var bodyList = [];
+  if (data.tpoPlan.faceShape) bodyList.push('얼굴형: ' + data.tpoPlan.faceShape);
+  bodyList = bodyList.concat(data.tpoPlan.bodyTraits || []);
+  if (data.tpoPlan.customBodyNote) bodyList.push(data.tpoPlan.customBodyNote);
+  var bodySummary = bodyList.join(', ');
+
+  var de = data.tpoPlan.designElements || {};
   var designSummary = [
-    '선: ' + (data.tpoPlan.designElements.line || []).join(', '),
-    '색: ' + (data.tpoPlan.designElements.color || []).join(', '),
-    '무늬: ' + (data.tpoPlan.designElements.pattern || []).join(', '),
-    '재질: ' + (data.tpoPlan.designElements.texture || []).join(', ')
+    '선: ' + (de.line || []).join(', '),
+    '색: ' + (de.color || []).join(', '),
+    '무늬: ' + (de.pattern || []).join(', '),
+    '재질: ' + (de.texture || []).join(', '),
+    '네크라인: ' + (de.neckline || []).join(', ')
   ].join(' | ');
 
   var ai = data.aiEvaluation && data.aiEvaluation.teacherRecommendation ? data.aiEvaluation.teacherRecommendation : null;
   var aiTotal = ai ? (ai.tpoScore + ai.logicScore + ai.visualScore) : '';
   var parts = data.essayParts || {};
 
-  var notes = data.tpoPlan.designElements.notes || {};
-  var noteKeys = ['line', 'color', 'pattern', 'texture'];
+  var notes = de.notes || {};
+  var noteKeys = ['line', 'color', 'pattern', 'texture', 'neckline'];
   var noteCount = 0;
   for (var k = 0; k < noteKeys.length; k++) {
     if (notes[noteKeys[k]] && String(notes[noteKeys[k]]).trim()) {
       noteCount++;
     }
   }
-  var quizText = data.formativeQuiz ? (data.formativeQuiz.firstAttemptScore + '/5') : '';
+  var quizText = data.formativeQuiz ? (data.formativeQuiz.firstAttemptScore + '/6') : '';
+
+  var q2Combined = '';
+  if (parts.qNecklineFaceMatch) {
+    q2Combined += '[얼굴형·네크라인] ' + parts.qNecklineFaceMatch;
+  }
+  if (parts.q2Counterfactual) {
+    q2Combined += (q2Combined ? '\\n\\n' : '') + '[역질문] ' + parts.q2Counterfactual;
+  }
+
+  var snapshotJson = JSON.stringify({
+    student: data.student,
+    tpoPlan: data.tpoPlan,
+    essayParts: parts,
+    formativeQuiz: data.formativeQuiz || null,
+    aiEvaluation: data.aiEvaluation || null
+  });
 
   var rowValues = [
     data.id,
@@ -123,18 +249,19 @@ function handleSubmission_(ss, data) {
     tpoSummary,
     bodySummary,
     designSummary,
-    noteCount + '/4',
+    noteCount + '/5',
     data.visualMode,
     imageUrl,
     parts.q1ConceptRecall || '',
-    parts.q2Counterfactual || '',
+    q2Combined,
     parts.q3IntegratedEssay || data.essay || '',
     quizText,
     ai ? ai.tpoScore : '',
     ai ? ai.logicScore : '',
     ai ? ai.visualScore : '',
     aiTotal,
-    ai ? ai.rationale : ''
+    ai ? ai.rationale : '',
+    snapshotJson
   ];
 
   upsertRowById_(sheet, data.id, rowValues);
@@ -460,15 +587,18 @@ function createStudentReportDoc_(student, grade, submission, imageBlob, resolved
   h2Detail.setHeading(DocumentApp.ParagraphHeading.HEADING2);
   body.appendParagraph(
     '• 상황(TPO): ' + ([tpo.time, tpo.place, tpo.purpose].filter(Boolean).join(' / ') || '-') + '\\n' +
+    '• 얼굴형: ' + (tpo.faceShape || '-') + '\\n' +
     '• 체형·성장 특성: ' + ((tpo.bodyTraits || []).concat(tpo.customBodyNote ? [tpo.customBodyNote] : []).join(', ') || '-') + '\\n' +
     '• 선: ' + ((de.line || []).join(', ') || '-') + (notes.line ? ' (' + notes.line + ')' : '') + '\\n' +
     '• 색: ' + ((de.color || []).join(', ') || '-') + (notes.color ? ' (' + notes.color + ')' : '') + '\\n' +
     '• 무늬: ' + ((de.pattern || []).join(', ') || '-') + (notes.pattern ? ' (' + notes.pattern + ')' : '') + '\\n' +
-    '• 재질: ' + ((de.texture || []).join(', ') || '-') + (notes.texture ? ' (' + notes.texture + ')' : '') + '\\n\\n' +
+    '• 재질: ' + ((de.texture || []).join(', ') || '-') + (notes.texture ? ' (' + notes.texture + ')' : '') + '\\n' +
+    '• 네크라인: ' + ((de.neckline || []).join(', ') || '-') + (notes.neckline ? ' (' + notes.neckline + ')' : '') + '\\n\\n' +
     '[Q1. 개념 원리 인출]\\n' + (parts.q1ConceptRecall || '-') + '\\n\\n' +
-    '[Q2. 역질문 추론]\\n' + (parts.q2Counterfactual || '-') + '\\n\\n' +
-    '[Q3. 최종 통합 서술]\\n' + (parts.q3IntegratedEssay || '-') + '\\n\\n' +
-    '• 마무리 형성평가 1차 기록: ' + (submission.formativeQuiz ? (submission.formativeQuiz.firstAttemptScore + '/5점') : '기록 없음')
+    '[Q2. 얼굴형과 네크라인]\\n' + (parts.qNecklineFaceMatch || '-') + '\\n\\n' +
+    '[Q3. 역질문 추론]\\n' + (parts.q2Counterfactual || '-') + '\\n\\n' +
+    '[Q4. 최종 통합 서술]\\n' + (parts.q3IntegratedEssay || '-') + '\\n\\n' +
+    '• 마무리 형성평가 1차 기록: ' + (submission.formativeQuiz ? (submission.formativeQuiz.firstAttemptScore + '/6점') : '기록 없음')
   );
 
   doc.saveAndClose();
@@ -541,7 +671,9 @@ function sendStudentReportEmail_(recipientEmail, student, grade, submission, ima
         '</div>' +
         '<div style="border-top: 1px solid #e2e8f0; padding-top: 12px; font-size: 12px; color: #475569;">' +
           '<div><strong>TPO:</strong> ' + escapeHtml_([tpo.time, tpo.place, tpo.purpose].filter(Boolean).join(' / ') || '-') + '</div>' +
-          '<div style="margin-top: 4px;"><strong>Q3 서술:</strong> ' + escapeHtml_(parts.q3IntegratedEssay || '-') + '</div>' +
+          '<div style="margin-top: 4px;"><strong>얼굴형 · 네크라인:</strong> ' + escapeHtml_((tpo.faceShape || '-') + ' / ' + (((tpo.designElements && tpo.designElements.neckline) || []).join(', ') || '-')) + '</div>' +
+          (parts.qNecklineFaceMatch ? '<div style="margin-top: 4px;"><strong>Q2 얼굴형·네크라인 근거:</strong> ' + escapeHtml_(parts.qNecklineFaceMatch) + '</div>' : '') +
+          '<div style="margin-top: 4px;"><strong>Q4 최종 서술:</strong> ' + escapeHtml_(parts.q3IntegratedEssay || '-') + '</div>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -577,7 +709,7 @@ function resolveSubmissionImage_(submission, student) {
 function getTpoRubricDesc_(score, specialStatus) {
   if (specialStatus === 'blank_non_participation') return '백지 활동지 제출·자발적 미참여 학생 (기본 10점)';
   if (specialStatus === 'absent_regulation' || specialStatus === 'infectious_leave') return getSpecialStatusLabel_(specialStatus);
-  if (score >= 40) return '3가지 조건(TPO고려, 의복 디자인요소(선,색,무늬,재질), 체형 보완) 모두 우수하게 표현함.';
+  if (score >= 40) return '3가지 조건(TPO고려, 의복 디자인요소(선,색,무늬,재질,네크라인), 얼굴형·체형 보완) 모두 우수하게 표현함.';
   if (score >= 30) return '3가지 조건 중 2가지만 적절히 반영하고 1가지 미흡함.';
   if (score >= 20) return '3가지 조건 중 1가지만 적절히 반영하고 2가지 미흡함.';
   return '3가지 조건 모두 반영되지 않거나 미완성됨.';
@@ -635,13 +767,22 @@ function getOrCreateFolder_(folderName) {
   return folders.hasNext() ? folders.next() : DriveApp.createFolder(folderName);
 }
 
+function toDriveThumbnailUrl_(url) {
+  if (!url) return '';
+  var match = String(url).match(/\\/d\\/([a-zA-Z0-9_-]+)/);
+  if (match && match[1]) {
+    return 'https://drive.google.com/thumbnail?id=' + match[1] + '&sz=w1000';
+  }
+  return String(url);
+}
+
 function getSubmissionHeaders_() {
   return [
     '제출ID', '제출일시', '반', '번호', '이름',
-    'TPO(시간/장소/목적)', '체형특성', '의복디자인요소', '디자인특징작성(4)',
+    'TPO(시간/장소/목적)', '얼굴형·체형특성', '의복디자인요소(5)', '디자인특징작성(5)',
     '시각화방식', '드라이브이미지URL',
-    'Q1_개념원리인출', 'Q2_역질문추론', 'Q3_통합선정이유', '형성평가1차(5)',
-    'AI추천_TPO(40)', 'AI추천_논리성(30)', 'AI추천_시각화(30)', 'AI추천_총점(100)', 'AI채점근거'
+    'Q1_개념원리인출', 'Q2_얼굴형네크라인·역질문', 'Q4_통합선정이유', '형성평가1차(6)',
+    'AI추천_TPO(40)', 'AI추천_논리성(30)', 'AI추천_시각화(30)', 'AI추천_총점(100)', 'AI채점근거', '원본JSON'
   ];
 }
 

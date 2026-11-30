@@ -1,12 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { TpoPlan } from "../types";
-import { BODY_TRAITS, DESIGN_ELEMENT_GROUPS, TPO_SCENARIOS } from "../data/curriculumData";
+import {
+  BODY_TRAITS,
+  DESIGN_ELEMENT_GROUPS,
+  FACE_SHAPES,
+  NECKLINE_TYPES,
+  TPO_SCENARIOS,
+} from "../data/curriculumData";
 import {
   playRouletteTick,
   playRouletteWinChime,
   unlockRouletteAudio,
 } from "../utils/soundEffects";
-import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, Disc, RotateCw, Volume2, VolumeX } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, Disc, Info, RotateCw, Volume2, VolumeX } from "lucide-react";
 
 interface Step1TpoPlannerProps {
   tpoPlan: TpoPlan;
@@ -112,8 +118,11 @@ export default function Step1TpoPlanner({ tpoPlan, onChange, onBackToLogin, onNe
     });
   };
 
-  const toggleDesignElement = (groupKey: "line" | "color" | "pattern" | "texture", value: string) => {
-    const current = tpoPlan.designElements[groupKey];
+  const toggleDesignElement = (
+    groupKey: "line" | "color" | "pattern" | "texture" | "neckline",
+    value: string
+  ) => {
+    const current = tpoPlan.designElements[groupKey] || [];
     const exists = current.includes(value);
     onChange({
       ...tpoPlan,
@@ -137,28 +146,36 @@ export default function Step1TpoPlanner({ tpoPlan, onChange, onBackToLogin, onNe
     });
   };
 
+  const selectedFaceGuide = FACE_SHAPES.find((f) => f.label === tpoPlan.faceShape) ?? null;
+
   const isTpoReady = Boolean(tpoPlan.time.trim() && tpoPlan.place.trim() && tpoPlan.purpose.trim());
-  const isBodyReady = tpoPlan.bodyTraits.length > 0 || tpoPlan.customBodyNote.trim().length > 0;
+  const isFaceReady = Boolean(tpoPlan.faceShape);
+  const isBodyReady =
+    isFaceReady && (tpoPlan.bodyTraits.length > 0 || tpoPlan.customBodyNote.trim().length > 0);
+  const necklineArr = tpoPlan.designElements.neckline || [];
   const designCount =
     tpoPlan.designElements.line.length +
     tpoPlan.designElements.color.length +
     tpoPlan.designElements.pattern.length +
-    tpoPlan.designElements.texture.length;
+    tpoPlan.designElements.texture.length +
+    necklineArr.length;
   const isDesignReady =
     tpoPlan.designElements.line.length > 0 &&
     tpoPlan.designElements.color.length > 0 &&
     tpoPlan.designElements.pattern.length > 0 &&
-    tpoPlan.designElements.texture.length > 0;
-  const noteKeys: Array<"line" | "color" | "pattern" | "texture"> = [
+    tpoPlan.designElements.texture.length > 0 &&
+    necklineArr.length > 0;
+  const noteKeys: Array<"line" | "color" | "pattern" | "texture" | "neckline"> = [
     "line",
     "color",
     "pattern",
     "texture",
+    "neckline",
   ];
   const filledNotesCount = noteKeys.filter(
     (k) => (tpoPlan.designElements.notes[k] || "").trim().length > 0
   ).length;
-  const isNotesReady = filledNotesCount === 4;
+  const isNotesReady = filledNotesCount === noteKeys.length;
 
   // Build SVG Wheel slices
   const sliceCount = TPO_SCENARIOS.length;
@@ -183,7 +200,7 @@ export default function Step1TpoPlanner({ tpoPlan, onChange, onBackToLogin, onNe
           조건 분석 및 TPO 기획
         </h1>
         <p className="text-sm text-slate-600 mt-1">
-          상황(TPO), 체형 특성, 디자인 4요소(선·색·무늬·재질)와 특징을 정리하세요.
+          상황(TPO), 내 얼굴형·체형 특성, 디자인 5요소(선·색·무늬·재질·네크라인)와 특징을 정리하세요.
         </p>
       </div>
 
@@ -376,39 +393,108 @@ export default function Step1TpoPlanner({ tpoPlan, onChange, onBackToLogin, onNe
             </div>
           </section>
 
-          {/* Section 2: Body Traits & Adolescent Health */}
-          <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-4">
+          {/* Section 2: Face Shape + Body Traits & Adolescent Health */}
+          <section className="bg-white border border-slate-200 rounded-xl p-5 sm:p-6 space-y-5">
             <div>
               <h2 className="text-base font-bold text-slate-900">
-                2. 내 체형 및 성장기 특성
+                2. 내 얼굴형 · 체형 및 성장기 특성
               </h2>
               <p className="text-xs text-slate-600 mt-0.5">
-                체형 보완 목표나 성장기 건강(신축성·흡습성·보온)에 필요한 조건을 고르세요.
+                먼저 내 얼굴형을 고른 뒤, 체형 보완 목표나 성장기 건강(신축성·흡습성·보온)에 필요한 조건을 선택하세요.
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {BODY_TRAITS.map((trait) => {
-                const active = tpoPlan.bodyTraits.includes(trait);
-                return (
-                  <button
-                    key={trait}
-                    type="button"
-                    onClick={() => toggleBodyTrait(trait)}
-                    className={`min-h-[44px] px-3.5 py-2.5 rounded-lg text-left text-xs sm:text-sm font-medium transition-colors flex items-center gap-2.5 cursor-pointer ${
-                      active
-                        ? "bg-blue-50 text-blue-800 border border-blue-600"
-                        : "bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100"
-                    }`}
-                  >
-                    <CheckCircle2
-                      className={`w-4 h-4 shrink-0 ${active ? "text-blue-600" : "text-slate-300"}`}
-                      aria-hidden="true"
-                    />
-                    <span>{trait}</span>
-                  </button>
-                );
-              })}
+            {/* Face Shape Picker (from Lesson PDF) */}
+            <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs sm:text-sm font-bold text-slate-900">
+                  ① 내 얼굴형 선택하기 (필수 · 3단계 네크라인 문항 연동)
+                </div>
+                <span className="text-xs font-semibold text-blue-700">
+                  {tpoPlan.faceShape ? `선택됨: ${tpoPlan.faceShape}` : "얼굴형을 선택하세요"}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5">
+                {FACE_SHAPES.map((face) => {
+                  const active = tpoPlan.faceShape === face.label;
+                  return (
+                    <button
+                      key={face.id}
+                      type="button"
+                      onClick={() => onChange({ ...tpoPlan, faceShape: face.label })}
+                      className={`p-2.5 rounded-xl border text-center transition-colors flex flex-col items-center gap-1.5 cursor-pointer ${
+                        active
+                          ? "bg-blue-50 border-blue-600 ring-1 ring-blue-600 text-blue-900"
+                          : "bg-white border-slate-200 hover:bg-slate-100 text-slate-800"
+                      }`}
+                    >
+                      <svg viewBox="0 0 48 52" className="w-11 h-11" aria-hidden="true">
+                        <path
+                          d={face.svgPath}
+                          fill="#FDE8D7"
+                          stroke={active ? "#2563EB" : "#F97316"}
+                          strokeWidth="2.2"
+                        />
+                      </svg>
+                      <span className="text-xs font-bold leading-tight">{face.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {selectedFaceGuide && (
+                <div className="bg-white border border-blue-200 rounded-lg p-3.5 text-xs space-y-1.5">
+                  <div className="font-bold text-blue-900 flex items-center gap-1.5">
+                    <Info className="w-4 h-4 text-blue-600 shrink-0" aria-hidden="true" />
+                    <span>
+                      {selectedFaceGuide.label} 핵심 정리 · {selectedFaceGuide.shortDesc}
+                    </span>
+                  </div>
+                  <div className="text-slate-700 leading-relaxed">
+                    <div>
+                      <span className="font-semibold text-rose-700">피해야 할 네크라인:</span>{" "}
+                      {selectedFaceGuide.avoidNote}
+                    </div>
+                    <div>
+                      <span className="font-semibold text-emerald-700">잘 어울리는 네크라인:</span>{" "}
+                      {selectedFaceGuide.recommendedNecklines.join(", ")}
+                    </div>
+                    <div className="text-slate-600 mt-1">
+                      💡 원리: {selectedFaceGuide.reason}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <div className="text-xs sm:text-sm font-bold text-slate-900">
+                ② 체형 및 성장기 건강 특성 선택
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {BODY_TRAITS.map((trait) => {
+                  const active = tpoPlan.bodyTraits.includes(trait);
+                  return (
+                    <button
+                      key={trait}
+                      type="button"
+                      onClick={() => toggleBodyTrait(trait)}
+                      className={`min-h-[44px] px-3.5 py-2.5 rounded-lg text-left text-xs sm:text-sm font-medium transition-colors flex items-center gap-2.5 cursor-pointer ${
+                        active
+                          ? "bg-blue-50 text-blue-800 border border-blue-600"
+                          : "bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      <CheckCircle2
+                        className={`w-4 h-4 shrink-0 ${active ? "text-blue-600" : "text-slate-300"}`}
+                        aria-hidden="true"
+                      />
+                      <span>{trait}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div>
@@ -431,10 +517,10 @@ export default function Step1TpoPlanner({ tpoPlan, onChange, onBackToLogin, onNe
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
-                  3. 의복 디자인 4요소 선택 및 특징 적기
+                  3. 의복 디자인 5요소 선택 및 특징 적기
                 </h2>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  선·색·무늬·재질 각 요소의 특징과 적용 부위를 꼭 적어주세요.{" "}
+                  선·색·무늬·재질·네크라인 각 요소의 특징과 적용 부위를 꼭 적어주세요.{" "}
                   <span className="font-semibold text-amber-700">(특징 미작성 시 감점)</span>
                 </p>
               </div>
@@ -443,15 +529,17 @@ export default function Step1TpoPlanner({ tpoPlan, onChange, onBackToLogin, onNe
                   isNotesReady ? "text-emerald-700" : "text-amber-700"
                 }`}
               >
-                특징 작성 {filledNotesCount}/4
+                특징 작성 {filledNotesCount}/{noteKeys.length}
               </span>
             </div>
 
             <div className="space-y-6 divide-y divide-slate-100">
               {DESIGN_ELEMENT_GROUPS.map((group) => {
-                const selected = tpoPlan.designElements[group.key];
+                const selected = tpoPlan.designElements[group.key] || [];
                 const noteVal = tpoPlan.designElements.notes[group.key] || "";
                 const hasNote = noteVal.trim().length > 0;
+                const isNecklineGroup = group.key === "neckline";
+
                 return (
                   <div key={group.key} className="pt-5 first:pt-0 space-y-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -467,33 +555,103 @@ export default function Step1TpoPlanner({ tpoPlan, onChange, onBackToLogin, onNe
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
-                      {group.options.map((opt) => {
-                        const active = selected.includes(opt.value);
-                        return (
-                          <button
-                            key={opt.value}
-                            type="button"
-                            onClick={() => toggleDesignElement(group.key, opt.value)}
-                            title={opt.hint}
-                            className={`min-h-[42px] px-3.5 py-2 rounded-lg text-xs sm:text-sm transition-colors cursor-pointer text-left ${
-                              active
-                                ? "bg-blue-600 text-white font-semibold"
-                                : "bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100"
-                            }`}
-                          >
-                            <span>{opt.value}</span>
-                            <span
-                              className={`ml-1.5 text-xs ${
-                                active ? "text-blue-100" : "text-slate-400"
+                    {isNecklineGroup ? (
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                        {NECKLINE_TYPES.map((neck) => {
+                          const active = selected.includes(neck.name);
+                          const isAvoid =
+                            selectedFaceGuide?.avoidNecklines.includes(neck.name) ?? false;
+                          const isRec =
+                            selectedFaceGuide !== null &&
+                            selectedFaceGuide.label !== "달걀형" &&
+                            selectedFaceGuide.recommendedNecklines.includes(neck.name);
+                          return (
+                            <button
+                              key={neck.id}
+                              type="button"
+                              onClick={() => toggleDesignElement("neckline", neck.name)}
+                              className={`p-2.5 rounded-xl border text-left transition-colors cursor-pointer flex flex-col gap-1.5 ${
+                                active
+                                  ? "bg-blue-600 text-white border-blue-600"
+                                  : isAvoid
+                                  ? "bg-rose-50/70 text-slate-800 border-rose-200 hover:bg-rose-100/70"
+                                  : "bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100"
                               }`}
                             >
-                              · {opt.hint}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <svg
+                                  viewBox="0 0 48 46"
+                                  className="w-10 h-10 rounded bg-white border border-slate-200 shrink-0"
+                                  aria-hidden="true"
+                                  dangerouslySetInnerHTML={{ __html: neck.svgMarkup }}
+                                />
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-xs font-bold flex items-center justify-between gap-1">
+                                    <span>{neck.name}</span>
+                                  </div>
+                                  {selectedFaceGuide && (
+                                    <span
+                                      className={`inline-block mt-0.5 text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+                                        active
+                                          ? "bg-white/20 text-white"
+                                          : isAvoid
+                                          ? "bg-rose-100 text-rose-700"
+                                          : isRec
+                                          ? "bg-emerald-100 text-emerald-700"
+                                          : "bg-slate-200/70 text-slate-600"
+                                      }`}
+                                    >
+                                      {isAvoid
+                                        ? "피할 네크라인"
+                                        : isRec
+                                        ? "어울림 추천"
+                                        : selectedFaceGuide.label === "달걀형"
+                                        ? "모두 어울림"
+                                        : "보통"}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <div
+                                className={`text-[11px] leading-snug ${
+                                  active ? "text-blue-100" : "text-slate-500"
+                                }`}
+                              >
+                                {neck.hint}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {group.options.map((opt) => {
+                          const active = selected.includes(opt.value);
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => toggleDesignElement(group.key, opt.value)}
+                              title={opt.hint}
+                              className={`min-h-[42px] px-3.5 py-2 rounded-lg text-xs sm:text-sm transition-colors cursor-pointer text-left ${
+                                active
+                                  ? "bg-blue-600 text-white font-semibold"
+                                  : "bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100"
+                              }`}
+                            >
+                              <span>{opt.value}</span>
+                              <span
+                                className={`ml-1.5 text-xs ${
+                                  active ? "text-blue-100" : "text-slate-400"
+                                }`}
+                              >
+                                · {opt.hint}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
 
                     <div className="space-y-1">
                       <label
@@ -559,12 +717,11 @@ export default function Step1TpoPlanner({ tpoPlan, onChange, onBackToLogin, onNe
                 )}
                 <div>
                   <div className="text-sm font-semibold text-slate-900">
-                    ② 체형·건강 특성 · {isBodyReady ? "완료" : "선택 필요"}
+                    ② 얼굴형·체형 특성 · {isBodyReady ? "완료" : "선택 필요"}
                   </div>
                   <div className="text-xs text-slate-600 mt-0.5 tabular-nums">
-                    {isBodyReady
-                      ? `${tpoPlan.bodyTraits.length}개 선택됨`
-                      : "체형·건강 특성을 1개 이상 고르세요."}
+                    {tpoPlan.faceShape ? `얼굴형: ${tpoPlan.faceShape} · ` : "얼굴형 미선택 · "}
+                    체형 {tpoPlan.bodyTraits.length}개 선택
                   </div>
                 </div>
               </div>
@@ -577,10 +734,10 @@ export default function Step1TpoPlanner({ tpoPlan, onChange, onBackToLogin, onNe
                 )}
                 <div>
                   <div className="text-sm font-semibold text-slate-900">
-                    ③ 디자인 4요소 · {isDesignReady ? `${designCount}개 선택` : "선택 필요"}
+                    ③ 디자인 5요소 · {isDesignReady ? `${designCount}개 선택` : "선택 필요"}
                   </div>
                   <div className="text-xs text-slate-600 mt-0.5 tabular-nums">
-                    특징 작성 {filledNotesCount}/4{" "}
+                    특징 작성 {filledNotesCount}/{noteKeys.length}{" "}
                     {isNotesReady ? "완료" : "· 미작성 시 감점"}
                   </div>
                 </div>

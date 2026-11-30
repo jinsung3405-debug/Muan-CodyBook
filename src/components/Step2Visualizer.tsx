@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { GarmentPattern, StudioGarmentItem, VisualMode } from "../types";
 import {
+  FACE_SHAPES,
   GARMENT_TEMPLATES,
   STUDIO_COLOR_PALETTE,
   GarmentTemplate,
@@ -8,7 +9,8 @@ import {
 import {
   buildPatternDefsMarkup,
   exportStudioSvgToPng,
-  MANNEQUIN_SVG_MARKUP,
+  getMannequinHeadMarkup,
+  getMannequinSvgMarkup,
   STUDIO_CANVAS_HEIGHT,
   STUDIO_CANVAS_WIDTH,
 } from "../utils/demoLookbookGenerator";
@@ -34,6 +36,8 @@ interface Step2VisualizerProps {
   visualMode: VisualMode;
   studioItems: StudioGarmentItem[];
   visualImageDataUrl: string;
+  faceShape?: string;
+  onChangeFaceShape?: (faceShape: string) => void;
   onChangeMode: (mode: VisualMode) => void;
   onChangeStudioItems: (items: StudioGarmentItem[]) => void;
   onSaveVisualImage: (dataUrl: string) => void;
@@ -58,6 +62,8 @@ export default function Step2Visualizer({
   visualMode,
   studioItems,
   visualImageDataUrl,
+  faceShape,
+  onChangeFaceShape,
   onChangeMode,
   onChangeStudioItems,
   onSaveVisualImage,
@@ -227,7 +233,7 @@ export default function Step2Visualizer({
   const captureStudioPng = async (): Promise<string> => {
     setIsExporting(true);
     try {
-      const png = await exportStudioSvgToPng(studioItems);
+      const png = await exportStudioSvgToPng(studioItems, faceShape);
       onSaveVisualImage(png);
       setSaveFeedback("스튜디오 코디 이미지가 저장되었습니다.");
       setTimeout(() => setSaveFeedback(""), 2500);
@@ -417,8 +423,8 @@ export default function Step2Visualizer({
       {visualMode === "studio" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Interactive SVG Canvas */}
-          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-semibold text-slate-900">
                 인체 피팅 보드
               </span>
@@ -431,6 +437,27 @@ export default function Step2Visualizer({
                 {isExporting ? "저장 중..." : "현재 화면 PNG 캡처"}
               </button>
             </div>
+
+            {onChangeFaceShape && (
+              <div className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+                <label htmlFor="step2-faceshape" className="text-xs font-semibold text-slate-700 shrink-0">
+                  모델 얼굴형
+                </label>
+                <select
+                  id="step2-faceshape"
+                  value={faceShape || ""}
+                  onChange={(e) => onChangeFaceShape(e.target.value)}
+                  className="min-h-[34px] px-2.5 rounded-md border border-slate-300 bg-white text-xs font-medium text-slate-800"
+                >
+                  <option value="">기본(달걀형)</option>
+                  {FACE_SHAPES.map((f) => (
+                    <option key={f.id} value={f.label}>
+                      {f.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="w-full max-w-[400px] mx-auto bg-slate-50 border border-slate-200 rounded-xl overflow-hidden">
               <svg
@@ -457,7 +484,7 @@ export default function Step2Visualizer({
                 />
 
                 {/* Tailored Mannequin Silhouette */}
-                <g dangerouslySetInnerHTML={{ __html: MANNEQUIN_SVG_MARKUP }} />
+                <g dangerouslySetInnerHTML={{ __html: getMannequinSvgMarkup(faceShape) }} />
 
                 {sortedStudioItems.map((item) => {
                   const tpl = GARMENT_TEMPLATES.find((t) => t.id === item.templateId);
@@ -745,7 +772,7 @@ export default function Step2Visualizer({
                   className="absolute inset-0 w-full h-full pointer-events-none opacity-25"
                 >
                   <g fill="none" stroke="#64748B" strokeWidth="1.8" strokeDasharray="5 5">
-                    <ellipse cx="210" cy="64" rx="21" ry="26" />
+                    <g dangerouslySetInnerHTML={{ __html: getMannequinHeadMarkup(faceShape) }} />
                     <path d="M200,88 L200,114 L158,128 L139,192 L127,256 L137,258 L149,196 L166,156 L175,244 L167,278 L172,384 L178,492 L195,492 L198,392 L206,294 L214,294 L222,392 L225,492 L242,492 L248,384 L253,278 L245,244 L254,156 L271,196 L283,258 L293,256 L281,192 L262,128 L220,114 L220,88 Z" />
                   </g>
                 </svg>

@@ -16,6 +16,7 @@ export interface DesignElements {
   color: string[];
   pattern: string[];
   texture: string[];
+  neckline?: string[];
   notes: Record<string, string>;
 }
 
@@ -24,6 +25,7 @@ export interface TpoPlan {
   place: string;
   purpose: string;
   selectedTags: string[];
+  faceShape?: string;
   bodyTraits: string[];
   customBodyNote: string;
   designElements: DesignElements;
@@ -44,6 +46,7 @@ export interface StudioGarmentItem {
 
 export interface EssayParts {
   q1ConceptRecall: string;
+  qNecklineFaceMatch?: string;
   q2Counterfactual: string;
   q3IntegratedEssay: string;
 }
